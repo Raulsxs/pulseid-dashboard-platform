@@ -172,3 +172,83 @@ def delete_dashboard(dashboard_id):
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
 
+
+@dashboard_bp.route("/dashboards/<int:dashboard_id>", methods=["GET"])
+def get_dashboard(dashboard_id):
+    """Retorna informações de um dashboard específico"""
+    admin = require_admin()
+    if not admin:
+        return jsonify({"error": "Acesso negado"}), 403
+    
+    dashboard = Dashboard.query.get(dashboard_id)
+    if not dashboard:
+        return jsonify({"error": "Dashboard não encontrado"}), 404
+    
+    # Admin de cliente só pode ver dashboards do seu cliente
+    if admin.client_id is not None and dashboard.client_id != admin.client_id:
+        return jsonify({"error": "Acesso negado"}), 403
+    
+    return jsonify(dashboard.to_dict()), 200
+
+@dashboard_bp.route("/dashboards/<int:dashboard_id>/permissions", methods=["GET"])
+def get_dashboard_permissions(dashboard_id):
+    """Retorna a lista de usuários com permissão para acessar o dashboard"""
+    admin = require_admin()
+    if not admin:
+        return jsonify({"error": "Acesso negado"}), 403
+    
+    dashboard = Dashboard.query.get(dashboard_id)
+    if not dashboard:
+        return jsonify({"error": "Dashboard não encontrado"}), 404
+    
+    # Admin de cliente só pode ver permissões de dashboards do seu cliente
+    if admin.client_id is not None and dashboard.client_id != admin.client_id:
+        return jsonify({"error": "Acesso negado"}), 403
+    
+    permissions = UserDashboard.query.filter_by(dashboard_id=dashboard_id).all()
+    
+    return jsonify([{
+        "user_id": p.user_id,
+        "user_name": p.user.name if p.user else None,
+        "user_email": p.user.email if p.user else None
+    } for p in permissions]), 200
+
+@dashboard_bp.route("/dashboards/<int:dashboard_id>/permissions", methods=["POST"])
+def update_dashboard_permissions(dashboard_id):
+    """Atualiza as permissões de acesso ao dashboard"""
+    admin = require_admin()
+    if not admin:
+        return jsonify({"error": "Acesso negado"}), 403
+    
+    try:
+        dashboard = Dashboard.query.get(dashboard_id)
+        if not dashboard:
+            return jsonify({"error": "Dashboard não encontrado"}), 404
+        
+        # Admin de cliente só pode editar permissões de dashboards do seu cliente
+        if admin.client_id is not None and dashboard.client_id != admin.client_id:
+            return jsonify({"error": "Acesso negado"}), 403
+        
+        data = request.get_json()
+        user_ids = data.get("user_ids", [])
+        
+        # Remove todas as permissões existentes
+        UserDashboard.query.filter_by(dashboard_id=dashboard_id).delete()
+        
+        # Adiciona novas permissões
+        for user_id in user_ids:
+            user = User.query.get(user_id)
+            if user and user.client_id == dashboard.client_id:
+                permission = UserDashboard(
+                    user_id=user_id,
+                    dashboard_id=dashboard_id
+                )
+                db.session.add(permission)
+        
+        db.session.commit()
+        
+        return jsonify({"message": "Permissões atualizadas com sucesso"}), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 500

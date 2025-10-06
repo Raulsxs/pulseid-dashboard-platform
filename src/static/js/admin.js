@@ -145,12 +145,12 @@ function closeModal(modalId) {
 
 async function loadDashboards() {
     try {
-        $('#dashboardsTable').html('<tr><td colspan="4" class="text-center">Carregando...</td></tr>');
+        $('#dashboardsTable').html('<tr><td colspan="5" class="text-center">Carregando...</td></tr>');
         
         const dashboards = await apiClient.getDashboards();
         
         if (dashboards.length === 0) {
-            $('#dashboardsTable').html('<tr><td colspan="4" class="text-center text-muted">Nenhum dashboard cadastrado</td></tr>');
+            $('#dashboardsTable').html('<tr><td colspan="5" class="text-center text-muted">Nenhum dashboard cadastrado</td></tr>');
             return;
         }
         
@@ -168,6 +168,12 @@ async function loadDashboards() {
                 <td>${dashboard.client_name || 'N/A'}</td>
                 <td>
                     <span class="badge bg-primary">${dashboard.user_count || 0} USUÁRIOS</span>
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-outline-info me-1" onclick="manageDashboardUsers(${dashboard.id}, '${dashboard.title.replace(/'/g, "\\'")}')">
+                        <i class="fas fa-users me-1"></i>
+                        Gerenciar
+                    </button>
                 </td>
                 <td>
                     <button class="btn btn-sm btn-outline-primary me-1" onclick="editDashboard(${dashboard.id})">
@@ -1094,5 +1100,113 @@ window.onclick = function(event) {
     if (event.target.classList.contains('modal')) {
         event.target.style.display = 'none';
         document.body.style.overflow = 'auto';
+    }
+}
+
+
+// ===== MANAGE DASHBOARD USERS =====
+
+async function manageDashboardUsers(dashboardId, dashboardTitle) {
+    try {
+        // Carregar usuários do cliente do dashboard
+        const dashboard = await apiClient.getDashboard(dashboardId);
+        const users = await apiClient.getUsers();
+        
+        // Filtrar usuários do mesmo cliente
+        const clientUsers = users.filter(u => u.client_id === dashboard.client_id);
+        
+        if (clientUsers.length === 0) {
+            showToast('Nenhum usuário disponível para este cliente', 'warning');
+            return;
+        }
+        
+        // Carregar permissões atuais
+        const permissions = await apiClient.getDashboardPermissions(dashboardId);
+        const permittedUserIds = permissions.map(p => p.user_id);
+        
+        // Criar modal dinamicamente
+        const modalHtml = `
+            <div id="manageDashboardUsersModal" class="modal" style="display: flex;">
+                <div class="modal-dialog" style="max-width: 600px;">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Gerenciar Usuários - ${dashboardTitle}</h5>
+                        <button class="btn-close" onclick="closeModal('manageDashboardUsersModal')">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-muted mb-3">Selecione os usuários que terão acesso a este dashboard:</p>
+                        <div class="user-permissions-list">
+                            ${clientUsers.map(user => `
+                                <div class="form-check mb-2">
+                                    <input 
+                                        class="form-check-input" 
+                                        type="checkbox" 
+                                        id="user_${user.id}" 
+                                        value="${user.id}"
+                                        ${permittedUserIds.includes(user.id) ? 'checked' : ''}
+                                    >
+                                    <label class="form-check-label" for="user_${user.id}">
+                                        <strong>${user.name}</strong>
+                                        <br>
+                                        <small class="text-muted">${user.email}</small>
+                                    </label>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="closeModal('manageDashboardUsersModal')">
+                            Cancelar
+                        </button>
+                        <button class="btn btn-primary" onclick="saveDashboardPermissions(${dashboardId})">
+                            <i class="fas fa-save me-2"></i>
+                            Salvar Permissões
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Remover modal anterior se existir
+        $('#manageDashboardUsersModal').remove();
+        
+        // Adicionar novo modal
+        $('body').append(modalHtml);
+        
+    } catch (error) {
+        console.error('Erro ao gerenciar usuários do dashboard:', error);
+        showToast('Erro ao carregar usuários: ' + error.message, 'error');
+    }
+}
+
+async function saveDashboardPermissions(dashboardId) {
+    try {
+        // Coletar IDs dos usuários selecionados
+        const selectedUserIds = [];
+        $('.user-permissions-list input[type="checkbox"]:checked').each(function() {
+            selectedUserIds.push(parseInt($(this).val()));
+        });
+        
+        // Mostrar loading
+        const saveBtn = $('button[onclick="saveDashboardPermissions(' + dashboardId + ')"]');
+        const originalText = saveBtn.html();
+        saveBtn.html('<i class="fas fa-spinner fa-spin me-2"></i>Salvando...').prop('disabled', true);
+        
+        // Salvar permissões
+        await apiClient.updateDashboardPermissions(dashboardId, selectedUserIds);
+        
+        // Sucesso
+        showToast('Permissões atualizadas com sucesso!', 'success');
+        closeModal('manageDashboardUsersModal');
+        
+        // Recarregar lista de dashboards
+        loadDashboards();
+        
+    } catch (error) {
+        console.error('Erro ao salvar permissões:', error);
+        showToast('Erro ao salvar permissões: ' + error.message, 'error');
+        
+        // Restaurar botão
+        const saveBtn = $('button[onclick="saveDashboardPermissions(' + dashboardId + ')"]');
+        saveBtn.html('<i class="fas fa-save me-2"></i>Salvar Permissões').prop('disabled', false);
     }
 }

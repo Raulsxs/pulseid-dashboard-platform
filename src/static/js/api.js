@@ -154,13 +154,28 @@ class APIClient {
         });
     }
 
-    async deleteClient(clientId) {
+     async deleteClient(clientId) {
         return this.request(`/clients/${clientId}`, {
             method: 'DELETE'
+        });
+    }
+
+    // Métodos de permissões de dashboards
+    async getDashboard(dashboardId) {
+        return this.request(`/dashboards/${dashboardId}`);
+    }
+
+    async getDashboardPermissions(dashboardId) {
+        return this.request(`/dashboards/${dashboardId}/permissions`);
+    }
+
+    async updateDashboardPermissions(dashboardId, userIds) {
+        return this.request(`/dashboards/${dashboardId}/permissions`, {
+            method: 'POST',
+            body: JSON.stringify({ user_ids: userIds })
         });
     }
 }
 
 // Instância global do cliente API
 const apiClient = new APIClient();
-
