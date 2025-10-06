@@ -256,6 +256,73 @@ input[type="text"] {
     color: white;
 }
 
+.btn-danger {
+    background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+    color: white;
+    font-weight: 600;
+    padding: 0.75rem 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.3);
+}
+
+.btn-danger:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px -5px rgba(239, 68, 68, 0.4);
+}
+
+.btn-danger:active {
+    transform: translateY(0);
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+    font-weight: 600;
+    padding: 0.75rem 1.5rem;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+.btn-outline-secondary {
+    background: transparent;
+    color: #6b7280;
+    border: 2px solid #6b7280;
+}
+
+.btn-outline-secondary:hover {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-outline-danger {
+    background: transparent;
+    color: #ef4444;
+    border: 2px solid #ef4444;
+}
+
+.btn-outline-danger:hover {
+    background: #ef4444;
+    color: white;
+}
+
+/* Ícones em botões */
+.btn i.me-1 {
+    margin-right: 0.25rem;
+}
+
+.btn i.me-2 {
+    margin-right: 0.5rem;
+}
+
+.btn i.ms-1 {
+    margin-left: 0.25rem;
+}
+
+.btn i.ms-2 {
+    margin-left: 0.5rem;
+}
+
 /* Dashboard Grid */
 .dashboard-grid {
     display: grid;

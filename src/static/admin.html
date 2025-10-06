@@ -673,22 +673,27 @@
     </div>
 
     <!-- Modal de Confirmação de Exclusão -->
-    <div id="deleteConfirmModal" class="modal" style="display: none;">
-        <div class="modal-content" style="max-width: 400px;">
+    <div id="deleteConfirmModal" class="modal">
+        <div class="modal-dialog" style="max-width: 500px;">
             <div class="modal-header">
-                <h3>Confirmar Exclusão</h3>
-                <span class="close" onclick="closeModal('deleteConfirmModal')">&times;</span>
+                <h5 class="modal-title">Confirmar Exclusão</h5>
+                <button class="btn-close" onclick="closeModal('deleteConfirmModal')">&times;</button>
             </div>
             <div class="modal-body">
-                <div style="text-align: center; margin: 20px 0;">
-                    <div style="font-size: 48px; color: #ef4444; margin-bottom: 16px;">⚠️</div>
-                    <p id="deleteConfirmMessage">Tem certeza que deseja excluir este item?</p>
-                    <p style="color: #6b7280; font-size: 14px;">Esta ação não pode ser desfeita.</p>
+                <div style="text-align: center; padding: 2rem 0;">
+                    <div style="font-size: 64px; margin-bottom: 1rem;">⚠️</div>
+                    <p id="deleteConfirmMessage" style="font-size: 1.125rem; font-weight: 500; margin-bottom: 0.5rem; color: #1e293b;">
+                        Tem certeza que deseja excluir este item?
+                    </p>
+                    <p style="color: #64748b; font-size: 0.875rem;">Esta ação não pode ser desfeita.</p>
                 </div>
             </div>
-            <div class="form-actions">
-                <button type="button" onclick="closeModal('deleteConfirmModal')" style="background: #6b7280;">Cancelar</button>
-                <button type="button" id="confirmDeleteBtn" style="background: #ef4444;">Excluir</button>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" onclick="closeModal('deleteConfirmModal')">Cancelar</button>
+                <button type="button" id="confirmDeleteBtn" class="btn btn-danger">
+                    <i class="fas fa-trash me-2"></i>
+                    Excluir
+                </button>
             </div>
         </div>
     </div>
