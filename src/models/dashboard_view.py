@@ -12,7 +12,7 @@ class DashboardView(db.Model):
     
     # Relacionamentos
     user = db.relationship('User', backref=db.backref('dashboard_views', lazy=True))
-    dashboard = db.relationship('Dashboard', backref=db.backref('views', lazy=True))
+    dashboard = db.relationship('Dashboard', backref=db.backref('dashboard_views_list', lazy=True))
     
     def to_dict(self):
         return {
