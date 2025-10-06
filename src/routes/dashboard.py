@@ -28,7 +28,7 @@ def get_dashboards():
     if not user:
         return jsonify({"error": "Acesso negado"}), 403
     
-    if user.role == "admin":
+    if user.role in ["super_admin", "admin"]:
         # Super admin vê todos os dashboards, admin de cliente vê apenas dashboards do seu cliente
         if user.client_id is None:  # Super admin
             dashboards = Dashboard.query.filter_by(is_active=True).all()
