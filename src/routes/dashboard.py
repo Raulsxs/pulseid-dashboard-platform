@@ -241,7 +241,8 @@ def update_dashboard_permissions(dashboard_id):
             if user and user.client_id == dashboard.client_id:
                 permission = UserDashboard(
                     user_id=user_id,
-                    dashboard_id=dashboard_id
+                    dashboard_id=dashboard_id,
+                    granted_by=admin.id
                 )
                 db.session.add(permission)
         
