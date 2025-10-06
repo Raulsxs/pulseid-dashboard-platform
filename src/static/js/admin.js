@@ -1210,3 +1210,264 @@ async function saveDashboardPermissions(dashboardId) {
         saveBtn.html('<i class="fas fa-save me-2"></i>Salvar Permissões').prop('disabled', false);
     }
 }
+
+
+// ==================== FUNÇÕES DE FILTRO E PESQUISA ====================
+
+// Variáveis globais para armazenar dados
+let allDashboards = [];
+let allUsers = [];
+let allClients = [];
+
+// Função para filtrar dashboards
+function filterDashboards() {
+    const searchTerm = $('#searchDashboards').val().toLowerCase();
+    const clientFilter = $('#filterDashboardClient').val();
+    
+    const filtered = allDashboards.filter(dashboard => {
+        const matchesSearch = dashboard.title.toLowerCase().includes(searchTerm) ||
+                            (dashboard.description && dashboard.description.toLowerCase().includes(searchTerm));
+        const matchesClient = !clientFilter || dashboard.client_id == clientFilter;
+        
+        return matchesSearch && matchesClient;
+    });
+    
+    renderDashboardsTable(filtered);
+}
+
+// Função para filtrar usuários
+function filterUsers() {
+    const searchTerm = $('#searchUsers').val().toLowerCase();
+    const clientFilter = $('#filterUserClient').val();
+    const roleFilter = $('#filterUserRole').val();
+    
+    const filtered = allUsers.filter(user => {
+        const matchesSearch = user.name.toLowerCase().includes(searchTerm) ||
+                            user.email.toLowerCase().includes(searchTerm);
+        const matchesClient = !clientFilter || user.client_id == clientFilter;
+        const matchesRole = !roleFilter || user.role === roleFilter;
+        
+        return matchesSearch && matchesClient && matchesRole;
+    });
+    
+    renderUsersTable(filtered);
+}
+
+// Função para filtrar clientes
+function filterClients() {
+    const searchTerm = $('#searchClients').val().toLowerCase();
+    const planFilter = $('#filterClientPlan').val();
+    
+    const filtered = allClients.filter(client => {
+        const matchesSearch = client.company_name.toLowerCase().includes(searchTerm) ||
+                            (client.contact_name && client.contact_name.toLowerCase().includes(searchTerm)) ||
+                            (client.contact_email && client.contact_email.toLowerCase().includes(searchTerm));
+        const matchesPlan = !planFilter || client.plan === planFilter;
+        
+        return matchesSearch && matchesPlan;
+    });
+    
+    renderClientsTable(filtered);
+}
+
+// Função auxiliar para renderizar tabela de dashboards
+function renderDashboardsTable(dashboards) {
+    if (dashboards.length === 0) {
+        $('#dashboardsTable').html('<tr><td colspan="5" class="text-center">Nenhum dashboard encontrado</td></tr>');
+        return;
+    }
+    
+    const rows = dashboards.map(dashboard => `
+        <tr>
+            <td>
+                <div class="fw-bold">${dashboard.title}</div>
+                ${dashboard.description ? `<small class="text-muted">${dashboard.description}</small>` : ''}
+            </td>
+            <td>${dashboard.client_name || 'N/A'}</td>
+            <td><span class="badge badge-info">${dashboard.user_count || 0} USUÁRIOS</span></td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="manageDashboardUsers(${dashboard.id})">
+                    <i class="fas fa-users me-1"></i>
+                    Gerenciar
+                </button>
+            </td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="viewDashboard(${dashboard.id})">
+                    <i class="fas fa-eye me-1"></i>
+                    Visualizar
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="editDashboard(${dashboard.id})">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteDashboard(${dashboard.id})">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `).join('');
+    
+    $('#dashboardsTable').html(rows);
+}
+
+// Função auxiliar para renderizar tabela de usuários
+function renderUsersTable(users) {
+    if (users.length === 0) {
+        $('#usersTable').html('<tr><td colspan="6" class="text-center">Nenhum usuário encontrado</td></tr>');
+        return;
+    }
+    
+    const rows = users.map(user => `
+        <tr>
+            <td>${user.name}</td>
+            <td>${user.email}</td>
+            <td>${user.client_name || 'N/A'}</td>
+            <td><span class="badge badge-${user.role === 'super_admin' ? 'danger' : user.role === 'admin' ? 'warning' : 'info'}">${getRoleLabel(user.role)}</span></td>
+            <td><span class="badge badge-${user.is_active ? 'success' : 'secondary'}">${user.is_active ? 'Ativo' : 'Inativo'}</span></td>
+            <td>
+                <button class="btn btn-sm btn-outline-secondary" onclick="editUser(${user.id})">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${user.id})">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `).join('');
+    
+    $('#usersTable').html(rows);
+}
+
+// Função auxiliar para renderizar tabela de clientes
+function renderClientsTable(clients) {
+    if (clients.length === 0) {
+        $('#clientsTable').html('<tr><td colspan="7" class="text-center">Nenhum cliente encontrado</td></tr>');
+        return;
+    }
+    
+    const rows = clients.map(client => `
+        <tr>
+            <td>
+                <div class="fw-bold">${client.company_name}</div>
+                ${client.cnpj ? `<small class="text-muted">CNPJ: ${client.cnpj}</small>` : ''}
+            </td>
+            <td>${client.contact_name || 'N/A'}</td>
+            <td>${client.contact_email || 'N/A'}</td>
+            <td><span class="badge badge-${client.plan === 'enterprise' ? 'success' : client.plan === 'pro' ? 'primary' : 'secondary'}">${getPlanLabel(client.plan)}</span></td>
+            <td><span class="badge badge-info">${client.user_count || 0}</span></td>
+            <td><span class="badge badge-info">${client.dashboard_count || 0}</span></td>
+            <td>
+                <button class="btn btn-sm btn-outline-secondary" onclick="editClient(${client.id})">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteClient(${client.id})">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `).join('');
+    
+    $('#clientsTable').html(rows);
+}
+
+// Função para visualizar dashboard (Super Admin)
+async function viewDashboard(dashboardId) {
+    try {
+        const dashboard = await apiClient.getDashboard(dashboardId);
+        
+        // Criar modal de visualização
+        const modalHtml = `
+            <div id="viewDashboardModal" class="modal" style="display: flex;">
+                <div class="modal-dialog" style="max-width: 95%; width: 95%; height: 90vh;">
+                    <div class="modal-header">
+                        <h5 class="modal-title">${dashboard.title}</h5>
+                        <button class="btn-close" onclick="closeModal('viewDashboardModal')">&times;</button>
+                    </div>
+                    <div class="modal-body" style="padding: 0; height: calc(90vh - 120px);">
+                        <iframe src="${dashboard.url}" 
+                                style="width: 100%; height: 100%; border: none;"
+                                allowfullscreen>
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Remover modal anterior se existir
+        $('#viewDashboardModal').remove();
+        
+        // Adicionar novo modal
+        $('body').append(modalHtml);
+        
+    } catch (error) {
+        console.error('Erro ao visualizar dashboard:', error);
+        showToast('Erro ao carregar dashboard: ' + error.message, 'error');
+    }
+}
+
+// Função auxiliar para obter label do papel
+function getRoleLabel(role) {
+    const labels = {
+        'super_admin': 'Super Admin',
+        'admin': 'Admin',
+        'user': 'Usuário'
+    };
+    return labels[role] || role;
+}
+
+// Função auxiliar para obter label do plano
+function getPlanLabel(plan) {
+    const labels = {
+        'basic': 'Básico',
+        'pro': 'Profissional',
+        'enterprise': 'Empresarial'
+    };
+    return labels[plan] || plan;
+}
+
+// Atualizar função loadDashboards para armazenar dados globalmente
+const originalLoadDashboards = loadDashboards;
+loadDashboards = async function() {
+    try {
+        allDashboards = await apiClient.getDashboards();
+        
+        // Popula filtro de clientes
+        const clients = await apiClient.getClients();
+        const clientOptions = clients.map(c => `<option value="${c.id}">${c.company_name}</option>`).join('');
+        $('#filterDashboardClient').html('<option value="">Todos os Clientes</option>' + clientOptions);
+        
+        renderDashboardsTable(allDashboards);
+    } catch (error) {
+        console.error('Erro ao carregar dashboards:', error);
+        $('#dashboardsTable').html('<tr><td colspan="5" class="text-center text-danger">Erro ao carregar dashboards</td></tr>');
+    }
+};
+
+// Atualizar função loadUsers para armazenar dados globalmente
+const originalLoadUsers = loadUsers;
+loadUsers = async function() {
+    try {
+        allUsers = await apiClient.getUsers();
+        
+        // Popula filtro de clientes
+        const clients = await apiClient.getClients();
+        const clientOptions = clients.map(c => `<option value="${c.id}">${c.company_name}</option>`).join('');
+        $('#filterUserClient').html('<option value="">Todos os Clientes</option>' + clientOptions);
+        
+        renderUsersTable(allUsers);
+    } catch (error) {
+        console.error('Erro ao carregar usuários:', error);
+        $('#usersTable').html('<tr><td colspan="6" class="text-center text-danger">Erro ao carregar usuários</td></tr>');
+    }
+};
+
+// Atualizar função loadClients para armazenar dados globalmente
+const originalLoadClients = loadClients;
+loadClients = async function() {
+    try {
+        allClients = await apiClient.getClients();
+        renderClientsTable(allClients);
+    } catch (error) {
+        console.error('Erro ao carregar clientes:', error);
+        $('#clientsTable').html('<tr><td colspan="7" class="text-center text-danger">Erro ao carregar clientes</td></tr>');
+    }
+};
