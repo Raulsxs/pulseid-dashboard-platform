@@ -19,22 +19,28 @@ def create_app():
     # Configurações
     app.config['SECRET_KEY'] = 'pulse-dashboard-secret-key-2024'
     
-    # Configuração do banco de dados MySQL
-    # Usa variáveis de ambiente se disponíveis, senão usa SQLite como fallback
-    mysql_host = os.getenv('MYSQL_HOST', 'localhost')
-    mysql_port = os.getenv('MYSQL_PORT', '3306')
-    mysql_user = os.getenv('MYSQL_USER', 'root')
-    mysql_password = os.getenv('MYSQL_PASSWORD', '')
-    mysql_database = os.getenv('MYSQL_DATABASE', 'pulse_dashboard')
-    
-    if mysql_host and mysql_user and mysql_database:
-        # Configuração MySQL
-        app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{mysql_user}:{mysql_password}@{mysql_host}:{mysql_port}/{mysql_database}?charset=utf8mb4'
-        print(f"Usando MySQL: {mysql_user}@{mysql_host}:{mysql_port}/{mysql_database}")
-    else:
-        # Fallback para SQLite
+    # Configuração do banco de dados
+    # Suporta MySQL se PyMySQL estiver disponível, senão usa SQLite
+    try:
+        import pymysql
+        mysql_host = os.getenv('MYSQL_HOST')
+        mysql_port = os.getenv('MYSQL_PORT', '3306')
+        mysql_user = os.getenv('MYSQL_USER')
+        mysql_password = os.getenv('MYSQL_PASSWORD', '')
+        mysql_database = os.getenv('MYSQL_DATABASE')
+        
+        if mysql_host and mysql_user and mysql_database:
+            # Configuração MySQL
+            app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{mysql_user}:{mysql_password}@{mysql_host}:{mysql_port}/{mysql_database}?charset=utf8mb4'
+            print(f"✓ Usando MySQL: {mysql_user}@{mysql_host}:{mysql_port}/{mysql_database}")
+        else:
+            # SQLite se variáveis não estiverem definidas
+            app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'
+            print("✓ Usando SQLite")
+    except ImportError:
+        # SQLite se PyMySQL não estiver disponível
         app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'
-        print("Usando SQLite (fallback)")
+        print("✓ Usando SQLite (PyMySQL não disponível)")
     
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
