@@ -623,6 +623,55 @@
         </div>
     </div>
 
+    <!-- Edit Dashboard Modal -->
+    <div id="editDashboardModal" class="modal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h5 class="modal-title">Editar Dashboard</h5>
+                <button class="btn-close" onclick="closeModal('editDashboardModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="editDashboardForm">
+                    <input type="hidden" id="editDashboardId">
+                    
+                    <div class="form-group">
+                        <label for="editDashboardTitle" class="form-label">Título do Dashboard *</label>
+                        <input type="text" id="editDashboardTitle" class="form-control" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editDashboardDescription" class="form-label">Descrição</label>
+                        <textarea id="editDashboardDescription" class="form-control" rows="3"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editDashboardClient" class="form-label">Cliente *</label>
+                        <select id="editDashboardClient" class="form-control" required>
+                            <option value="">Selecione um cliente</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="editDashboardIframe" class="form-label">URL do Power BI (Iframe) *</label>
+                        <textarea id="editDashboardIframe" class="form-control" rows="4" required placeholder="Cole aqui o código iframe completo do Power BI"></textarea>
+                        <small class="text-muted">Cole o código iframe completo fornecido pelo Power BI</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            <input type="checkbox" id="editDashboardActive" checked>
+                            Dashboard ativo
+                        </label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" onclick="closeModal('editDashboardModal')">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="updateDashboard()">Atualizar Dashboard</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal de Confirmação de Exclusão -->
     <div id="deleteConfirmModal" class="modal" style="display: none;">
         <div class="modal-content" style="max-width: 400px;">

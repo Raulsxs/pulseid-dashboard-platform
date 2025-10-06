@@ -576,6 +576,39 @@ function deleteDashboard(id, name) {
     confirmDelete('dashboard', id, name);
 }
 
+function updateDashboard() {
+    const dashboardId = document.getElementById('editDashboardId').value;
+    const dashboardData = {
+        title: document.getElementById('editDashboardTitle').value,
+        description: document.getElementById('editDashboardDescription').value,
+        client_id: document.getElementById('editDashboardClient').value,
+        iframe_url: document.getElementById('editDashboardIframe').value,
+        is_active: document.getElementById('editDashboardActive').checked
+    };
+
+    fetch(`/api/dashboards/${dashboardId}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(dashboardData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.dashboard || data.message) {
+            showToast(data.message || 'Dashboard atualizado com sucesso!', 'success');
+            closeModal('editDashboardModal');
+            loadDashboards();
+        } else {
+            showToast(data.error || 'Erro ao atualizar dashboard', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Erro ao atualizar dashboard:', error);
+        showToast('Erro ao atualizar dashboard', 'error');
+    });
+}
+
 function editUser(id) {
     fetch(`/api/users/${id}`)
         .then(response => response.json())
@@ -1374,16 +1407,27 @@ async function viewDashboard(dashboardId) {
     try {
         const dashboard = await apiClient.getDashboard(dashboardId);
         
-        // Criar modal de visualização
+        // Extrair URL do iframe
+        let iframeUrl = dashboard.url || dashboard.iframe_url || '';
+        
+        // Se for um código iframe completo, extrair apenas a URL
+        if (iframeUrl.includes('<iframe')) {
+            const srcMatch = iframeUrl.match(/src=["']([^"']+)["']/);
+            if (srcMatch && srcMatch[1]) {
+                iframeUrl = srcMatch[1];
+            }
+        }
+        
+        // Criar modal de visualização em tela cheia
         const modalHtml = `
-            <div id="viewDashboardModal" class="modal" style="display: flex;">
-                <div class="modal-dialog" style="max-width: 95%; width: 95%; height: 90vh;">
-                    <div class="modal-header">
-                        <h5 class="modal-title">${dashboard.title}</h5>
-                        <button class="btn-close" onclick="closeModal('viewDashboardModal')">&times;</button>
+            <div id="viewDashboardModal" class="modal" style="display: flex; z-index: 10000;">
+                <div class="modal-dialog" style="max-width: 98%; width: 98%; height: 98vh; margin: 1vh auto;">
+                    <div class="modal-header" style="padding: 1rem; background: #1e40af; color: white;">
+                        <h5 class="modal-title" style="margin: 0; font-size: 1.25rem;">${dashboard.title}</h5>
+                        <button class="btn-close" onclick="closeModal('viewDashboardModal')" style="background: white; color: #1e40af; border: none; font-size: 1.5rem; cursor: pointer; padding: 0.5rem 1rem; border-radius: 4px;">&times;</button>
                     </div>
-                    <div class="modal-body" style="padding: 0; height: calc(90vh - 120px);">
-                        <iframe src="${dashboard.url}" 
+                    <div class="modal-body" style="padding: 0; height: calc(98vh - 80px); overflow: hidden;">
+                        <iframe src="${iframeUrl}" 
                                 style="width: 100%; height: 100%; border: none;"
                                 allowfullscreen>
                         </iframe>
