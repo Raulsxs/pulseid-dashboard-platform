@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pulse Dashboard Platform - Meus Dashboards</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <style>
+        /* Estilos específicos para a área do usuário */
+        .dashboard-container {
+            background: #f8fafc;
+            min-height: calc(100vh - 70px);
+        }
+
+        .welcome-section {
+            background: linear-gradient(135deg, var(--pulse-primary) 0%, var(--pulse-secondary) 100%);
+            color: white;
+            padding: 3rem 0;
+            margin-bottom: 2rem;
+        }
+
+        .welcome-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .welcome-subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        /* Barra de busca e filtros */
+        .search-filters-bar {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 250px;
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.75rem 1rem 0.75rem 2.5rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: all 0.3s;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--pulse-secondary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--pulse-gray);
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .filter-btn {
+            padding: 0.75rem 1.25rem;
+            border: 2px solid #e2e8f0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--pulse-dark);
+        }
+
+        .filter-btn:hover {
+            border-color: var(--pulse-secondary);
+            color: var(--pulse-secondary);
+        }
+
+        .filter-btn.active {
+            background: var(--pulse-secondary);
+            color: white;
+            border-color: var(--pulse-secondary);
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .view-toggle button {
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .view-toggle button.active {
+            background: var(--pulse-secondary);
+            color: white;
+            border-color: var(--pulse-secondary);
+        }
+
+        /* Grid de dashboards */
+        .dashboards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .dashboard-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .dashboard-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(30, 64, 175, 0.15);
+        }
+
+        .dashboard-card-header {
+            background: linear-gradient(135deg, var(--pulse-primary) 0%, var(--pulse-secondary) 100%);
+            color: white;
+            padding: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            min-height: 100px;
+        }
+
+        .dashboard-icon {
+            font-size: 2.5rem;
+            opacity: 0.9;
+        }
+
+        .dashboard-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0.5rem;
+        }
+
+        .dashboard-category {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .favorite-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            opacity: 0.7;
+        }
+
+        .favorite-btn:hover,
+        .favorite-btn.active {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+
+        .dashboard-card-body {
+            padding: 1.5rem;
+            flex: 1;
+        }
+
+        .dashboard-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--pulse-dark);
+            margin-bottom: 0.5rem;
+            line-height: 1.3;
+        }
+
+        .dashboard-description {
+            color: var(--pulse-gray);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin-bottom: 1rem;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .dashboard-card-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .dashboard-stats {
+            display: flex;
+            gap: 1rem;
+            font-size: 0.85rem;
+            color: var(--pulse-gray);
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .stat-item i {
+            font-size: 0.9rem;
+        }
+
+        .btn-access {
+            background: var(--pulse-secondary);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-access:hover {
+            background: var(--pulse-primary);
+            transform: translateX(2px);
+        }
+
+        /* Lista de dashboards */
+        .dashboards-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .dashboard-list-item {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .dashboard-list-item:hover {
+            transform: translateX(4px);
+            box-shadow: 0 4px 16px rgba(30, 64, 175, 0.12);
+        }
+
+        .list-item-icon {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, var(--pulse-primary) 0%, var(--pulse-secondary) 100%);
+            color: white;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            flex-shrink: 0;
+        }
+
+        .list-item-content {
+            flex: 1;
+        }
+
+        .list-item-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--pulse-dark);
+            margin-bottom: 0.25rem;
+        }
+
+        .list-item-description {
+            font-size: 0.9rem;
+            color: var(--pulse-gray);
+        }
+
+        .list-item-meta {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+            font-size: 0.85rem;
+            color: var(--pulse-gray);
+        }
+
+        /* Modal de visualização */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 9999;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .modal.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-dialog {
+            width: 95%;
+            height: 95%;
+            margin: auto;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, var(--pulse-primary) 0%, var(--pulse-secondary) 100%);
+            color: white;
+            padding: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .modal-actions button {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-actions button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-close {
+            background: rgba(255, 255, 255, 0.2) !important;
+            padding: 0.5rem !important;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-body {
+            flex: 1;
+            padding: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .dashboard-frame {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .dashboard-frame iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .iframe-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        /* Loading states */
+        .loading-state {
+            text-align: center;
+            padding: 4rem 2rem;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #e2e8f0;
+            border-top-color: var(--pulse-secondary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+        }
+
+        .empty-icon {
+            font-size: 4rem;
+            color: var(--pulse-gray);
+            opacity: 0.3;
+            margin-bottom: 1rem;
+        }
+
+        .empty-state h3 {
+            color: var(--pulse-dark);
+            margin-bottom: 0.5rem;
+        }
+
+        .empty-state p {
+            color: var(--pulse-gray);
+        }
+
+        /* Seção de atividades recentes */
+        .activity-section {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 2rem;
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--pulse-dark);
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .activity-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .activity-item {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem;
+            background: #f8fafc;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+
+        .activity-item:hover {
+            background: #e2e8f0;
+        }
+
+        .activity-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--pulse-secondary);
+            color: white;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .activity-content {
+            flex: 1;
+        }
+
+        .activity-content p {
+            margin: 0 0 0.25rem 0;
+            color: var(--pulse-dark);
+        }
+
+        .activity-content small {
+            color: var(--pulse-gray);
+        }
+
+        /* Seção de estatísticas */
+        .stats-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .stat-icon {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, var(--pulse-primary) 0%, var(--pulse-secondary) 100%);
+            color: white;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .stat-content h3 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--pulse-dark);
+            margin: 0;
+        }
+
+        .stat-content p {
+            font-size: 0.9rem;
+            color: var(--pulse-gray);
+            margin: 0;
+        }
+
+        /* Responsividade */
+        @media (max-width: 768px) {
+            .dashboards-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .search-filters-bar {
+                flex-direction: column;
+            }
+
+            .search-box {
+                width: 100%;
+            }
+
+            .welcome-title {
+                font-size: 1.5rem;
+            }
+
+            .modal-dialog {
+                width: 100%;
+                height: 100%;
+                border-radius: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="/dashboard.html" class="logo">
+                    <i class="fas fa-chart-line me-2"></i>
+                    Pulse Dashboard
+                </a>
+                
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div>
+                        <div id="userName">Carregando...</div>
+                        <small class="text-muted" id="userRole">Usuário</small>
+                    </div>
+                    <button class="btn btn-outline-primary btn-sm" onclick="logout()">
+                        <i class="fas fa-sign-out-alt me-1"></i>
+                        Sair
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="dashboard-container">
+        <!-- Welcome Section -->
+        <div class="welcome-section animate__animated animate__fadeIn">
+            <div class="container">
+                <h1 class="welcome-title">Bem-vindo, <span id="welcomeName">Usuário</span>! 👋</h1>
+                <p class="welcome-subtitle">Acesse e visualize seus relatórios e análises de dados em tempo real</p>
+            </div>
+        </div>
+
+        <div class="container">
+            <!-- Estatísticas rápidas -->
+            <div class="stats-section animate__animated animate__fadeIn">
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-chart-bar"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="totalDashboards">0</h3>
+                        <p>Dashboards Disponíveis</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-eye"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="totalViews">0</h3>
+                        <p>Visualizações Totais</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-star"></i>
+                    </div>
+                    <div class="stat-content">
+                        <h3 id="totalFavorites">0</h3>
+                        <p>Favoritos</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra de busca e filtros -->
+            <div class="search-filters-bar animate__animated animate__fadeIn">
+                <div class="search-box">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="searchInput" placeholder="Buscar dashboards...">
+                </div>
+                
+                <div class="filter-group">
+                    <button class="filter-btn active" data-filter="all">
+                        <i class="fas fa-th me-1"></i> Todos
+                    </button>
+                    <button class="filter-btn" data-filter="favorites">
+                        <i class="fas fa-star me-1"></i> Favoritos
+                    </button>
+                    <button class="filter-btn" data-filter="recent">
+                        <i class="fas fa-clock me-1"></i> Recentes
+                    </button>
+                </div>
+
+                <div class="view-toggle">
+                    <button class="active" data-view="grid" title="Visualização em grade">
+                        <i class="fas fa-th"></i>
+                    </button>
+                    <button data-view="list" title="Visualização em lista">
+                        <i class="fas fa-list"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="dashboardsLoading" class="loading-state">
+                <div class="loading-spinner"></div>
+                <p>Carregando seus dashboards...</p>
+            </div>
+
+            <!-- Dashboards Grid -->
+            <div id="dashboardsGrid" class="dashboards-grid" style="display: none;">
+                <!-- Dashboards will be loaded here -->
+            </div>
+
+            <!-- Dashboards List -->
+            <div id="dashboardsList" class="dashboards-list" style="display: none;">
+                <!-- Dashboards will be loaded here -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <div class="empty-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <h3>Nenhum dashboard disponível</h3>
+                <p>Você ainda não tem acesso a nenhum dashboard. Entre em contato com seu administrador.</p>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="activity-section animate__animated animate__fadeIn" id="activitySection" style="display: none;">
+                <h3 class="section-title">
+                    <i class="fas fa-clock"></i>
+                    Atividade Recente
+                </h3>
+                <div id="recentActivity" class="activity-list">
+                    <!-- Recent activity will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard Viewer Modal -->
+    <div id="dashboardViewerModal" class="modal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewerTitle">Dashboard</h5>
+                <div class="modal-actions">
+                    <button type="button" onclick="refreshDashboard()">
+                        <i class="fas fa-sync-alt"></i>
+                        Atualizar
+                    </button>
+                    <button type="button" onclick="toggleFullscreen()">
+                        <i class="fas fa-expand" id="fullscreenIcon"></i>
+                        <span id="fullscreenText">Tela Cheia</span>
+                    </button>
+                    <button type="button" class="btn-close" onclick="closeDashboardViewer()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div id="dashboardFrame" class="dashboard-frame">
+                    <!-- Power BI iframe will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/dashboard.js"></script>
+</body>
+</html>

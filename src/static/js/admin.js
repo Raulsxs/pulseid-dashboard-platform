@@ -1,0 +1,1098 @@
+$(document).ready(function() {
+    initializeAdmin();
+    
+    // Preview do dashboard quando iframe é inserido
+    $('#dashboardUrl').on('input', showDashboardPreview);
+});
+
+async function initializeAdmin() {
+    try {
+        // Verifica autenticação e permissão de admin
+        await authManager.requireAuth();
+        await authManager.requireAdmin();
+        
+        // Carrega informações do usuário
+        await loadUserInfo();
+        
+        // Carrega dados da visão geral
+        await loadOverviewData();
+        
+    } catch (error) {
+        console.error('Erro ao inicializar admin:', error);
+        window.location.href = '/';
+    }
+}
+
+async function loadUserInfo() {
+    try {
+        const user = await authManager.getCurrentUser();
+        $('#userNameDisplay').text(user.name);
+        
+        // Atualiza avatar com iniciais
+        const initials = user.name.split(' ').map(n => n[0]).join('').substring(0, 2);
+        $('#userAvatar').html(initials);
+        
+    } catch (error) {
+        console.error('Erro ao carregar informações do usuário:', error);
+    }
+}
+
+async function loadOverviewData() {
+    try {
+        // Carrega estatísticas
+        const [dashboards, users, clients] = await Promise.all([
+            apiClient.getDashboards(),
+            apiClient.getUsers(),
+            apiClient.getClients()
+        ]);
+        
+        $('#totalDashboards').text(dashboards.length || 0);
+        $('#totalUsers').text(users.length || 0);
+        $('#totalClients').text(clients.length || 0);
+        
+    } catch (error) {
+        console.error('Erro ao carregar dados:', error);
+    }
+}
+
+// Navegação entre seções
+function showSection(sectionId) {
+    // Remove active de todos os links
+    $('.nav-link').removeClass('active');
+    
+    // Adiciona active ao link clicado
+    $(`[onclick="showSection('${sectionId}')"]`).addClass('active');
+    
+    // Esconde todas as seções
+    $('.admin-section').hide();
+    
+    // Mostra a seção selecionada
+    $(`#${sectionId}`).show();
+    
+    // Atualiza título e subtítulo
+    const titles = {
+        'dashboard-overview': {
+            title: 'Painel Administrativo',
+            subtitle: 'Visão geral da plataforma e estatísticas'
+        },
+        'manage-dashboards': {
+            title: 'Gerenciar Dashboards',
+            subtitle: 'Cadastre e gerencie dashboards do Power BI'
+        },
+        'manage-users': {
+            title: 'Gerenciar Usuários',
+            subtitle: 'Controle de acesso e permissões de usuários'
+        },
+        'manage-clients': {
+            title: 'Gerenciar Clientes',
+            subtitle: 'Empresas e organizações cadastradas na plataforma'
+        }
+    };
+    
+    if (titles[sectionId]) {
+        $('#sectionTitle').text(titles[sectionId].title);
+        $('#sectionSubtitle').text(titles[sectionId].subtitle);
+    }
+    
+    // Carrega dados específicos da seção
+    switch(sectionId) {
+        case 'manage-dashboards':
+            loadDashboards();
+            break;
+        case 'manage-users':
+            loadUsers();
+            break;
+        case 'manage-clients':
+            loadClients();
+            break;
+    }
+}
+
+// ===== MODAL FUNCTIONS =====
+
+function showAddDashboardModal() {
+    loadClientsForDropdown('dashboardClient');
+    $('#addDashboardModal').show();
+}
+
+function showAddUserModal() {
+    loadClientsForDropdown('userClient');
+    $('#addUserModal').show();
+}
+
+function showAddClientModal() {
+    $('#addClientModal').show();
+}
+
+function closeModal(modalId) {
+    $(`#${modalId}`).hide();
+    
+    // Limpa formulários
+    $(`#${modalId} form`)[0].reset();
+    
+    // Remove preview se for modal de dashboard
+    if (modalId === 'addDashboardModal') {
+        $('#dashboardPreviewModal').html(`
+            <div class="text-center text-muted">
+                <i class="fas fa-eye fa-2x mb-2"></i>
+                <p>Cole o código iframe acima para ver o preview</p>
+            </div>
+        `);
+    }
+}
+
+// ===== DATA LOADING FUNCTIONS =====
+
+async function loadDashboards() {
+    try {
+        $('#dashboardsTable').html('<tr><td colspan="4" class="text-center">Carregando...</td></tr>');
+        
+        const dashboards = await apiClient.getDashboards();
+        
+        if (dashboards.length === 0) {
+            $('#dashboardsTable').html('<tr><td colspan="4" class="text-center text-muted">Nenhum dashboard cadastrado</td></tr>');
+            return;
+        }
+        
+        const rows = dashboards.map(dashboard => `
+            <tr>
+                <td>
+                    <div class="d-flex align-items-center">
+                        <i class="${dashboard.icon || 'fas fa-chart-bar'} me-2"></i>
+                        <div>
+                            <div class="fw-medium">${dashboard.title}</div>
+                            <small class="text-muted">${dashboard.description || ''}</small>
+                        </div>
+                    </div>
+                </td>
+                <td>${dashboard.client_name || 'N/A'}</td>
+                <td>
+                    <span class="badge bg-primary">${dashboard.user_count || 0} USUÁRIOS</span>
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="editDashboard(${dashboard.id})">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteDashboard(${dashboard.id}, '${dashboard.title}')">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+        
+        $('#dashboardsTable').html(rows);
+        
+    } catch (error) {
+        console.error('Erro ao carregar dashboards:', error);
+        $('#dashboardsTable').html('<tr><td colspan="4" class="text-center text-danger">Erro ao carregar dados</td></tr>');
+    }
+}
+
+async function loadUsers() {
+    try {
+        $('#usersTable').html('<tr><td colspan="6" class="text-center">Carregando...</td></tr>');
+        
+        const users = await apiClient.getUsers();
+        
+        if (users.length === 0) {
+            $('#usersTable').html('<tr><td colspan="6" class="text-center text-muted">Nenhum usuário cadastrado</td></tr>');
+            return;
+        }
+        
+        const rows = users.map(user => `
+            <tr>
+                <td>${user.name}</td>
+                <td>${user.email}</td>
+                <td>${user.client_name || 'N/A'}</td>
+                <td>
+                    <span class="badge ${user.role === 'admin' ? 'bg-warning' : 'bg-info'}">
+                        ${user.role === 'admin' ? 'ADMIN' : 'USUÁRIO'}
+                    </span>
+                </td>
+                <td>
+                    <span class="badge ${user.is_active ? 'bg-success' : 'bg-secondary'}">
+                        ${user.is_active ? 'ATIVO' : 'INATIVO'}
+                    </span>
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="editUser(${user.id})">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${user.id}, '${user.name}')">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+        
+        $('#usersTable').html(rows);
+        
+    } catch (error) {
+        console.error('Erro ao carregar usuários:', error);
+        $('#usersTable').html('<tr><td colspan="6" class="text-center text-danger">Erro ao carregar dados</td></tr>');
+    }
+}
+
+async function loadClients() {
+    try {
+        $('#clientsTable').html('<tr><td colspan="7" class="text-center">Carregando...</td></tr>');
+        
+        const clients = await apiClient.getClients();
+        
+        if (clients.length === 0) {
+            $('#clientsTable').html('<tr><td colspan="7" class="text-center text-muted">Nenhum cliente cadastrado</td></tr>');
+            return;
+        }
+        
+        const rows = clients.map(client => `
+            <tr>
+                <td>
+                    <div>
+                        <div class="fw-medium">${client.company_name}</div>
+                        ${client.fantasy_name ? `<small class="text-muted">${client.fantasy_name}</small>` : ''}
+                    </div>
+                </td>
+                <td>${client.name}</td>
+                <td>${client.email}</td>
+                <td>
+                    <span class="badge ${getBadgeClass(client.subscription_type)}">
+                        ${client.subscription_type.toUpperCase()}
+                    </span>
+                </td>
+                <td>
+                    <span class="badge bg-primary">${client.user_count || 0} usuários</span>
+                </td>
+                <td>
+                    <span class="badge bg-info">${client.dashboard_count || 0} dashboards</span>
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="editClient(${client.id})">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteClient(${client.id}, '${client.company_name}')">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+        
+        $('#clientsTable').html(rows);
+        
+    } catch (error) {
+        console.error('Erro ao carregar clientes:', error);
+        $('#clientsTable').html('<tr><td colspan="7" class="text-center text-danger">Erro ao carregar dados</td></tr>');
+    }
+}
+
+async function loadClientsForDropdown(selectId) {
+    try {
+        const clients = await apiClient.getClients();
+        const select = $(`#${selectId}`);
+        
+        select.html('<option value="">Selecione um cliente</option>');
+        
+        clients.forEach(client => {
+            select.append(`<option value="${client.id}">${client.company_name}</option>`);
+        });
+        
+    } catch (error) {
+        console.error('Erro ao carregar clientes para dropdown:', error);
+        $(`#${selectId}`).html('<option value="">Erro ao carregar clientes</option>');
+    }
+}
+
+// ===== SAVE FUNCTIONS =====
+
+async function saveUser() {
+    try {
+        // Coleta dados do formulário
+        const userData = {
+            name: $('#userName').val().trim(),
+            email: $('#userEmail').val().trim(),
+            password: $('#userPassword').val(),
+            client_id: $('#userClient').val() || null,
+            role: $('#userRole').val(),
+            department: $('#userDepartment').val().trim() || null,
+            phone: $('#userPhone').val().trim() || null,
+            is_active: $('#userActive').is(':checked'),
+            force_password_change: $('#userForcePasswordChange').is(':checked')
+        };
+        
+        // Validações básicas
+        if (!userData.name || !userData.email || !userData.password) {
+            showToast('Por favor, preencha todos os campos obrigatórios', 'error');
+            return;
+        }
+        
+        if (userData.password.length < 8) {
+            showToast('A senha deve ter pelo menos 8 caracteres', 'error');
+            return;
+        }
+        
+        // Mostra loading
+        const saveBtn = $('button[onclick="saveUser()"]');
+        const originalText = saveBtn.html();
+        saveBtn.html('<i class="fas fa-spinner fa-spin me-2"></i>Salvando...').prop('disabled', true);
+        
+        // Chama API
+        const response = await apiClient.createUser(userData);
+        
+        // Sucesso
+        showToast('Usuário criado com sucesso!', 'success');
+        closeModal('addUserModal');
+        
+        // Recarrega lista se estiver na seção de usuários
+        if ($('#manage-users').is(':visible')) {
+            loadUsers();
+        }
+        
+        // Atualiza estatísticas
+        loadOverviewData();
+        
+    } catch (error) {
+        console.error('Erro ao salvar usuário:', error);
+        showToast(error.message || 'Erro ao salvar usuário', 'error');
+    } finally {
+        // Remove loading
+        $('button[onclick="saveUser()"]').html('Salvar Usuário').prop('disabled', false);
+    }
+}
+
+async function saveClient() {
+    try {
+        // Coleta dados do formulário
+        const clientData = {
+            company_name: $('#clientName').val().trim(),
+            fantasy_name: $('#clientFantasyName').val().trim() || null,
+            cnpj: $('#clientCnpj').val().trim() || null,
+            name: $('#clientContactName').val().trim(),
+            email: $('#clientEmail').val().trim(),
+            phone: $('#clientPhone').val().trim() || null,
+            subscription_type: $('#clientPlan').val(),
+            sector: $('#clientSector').val() || null,
+            company_size: $('#clientSize').val() || null,
+            primary_color: $('#clientPrimaryColor').val(),
+            secondary_color: $('#clientSecondaryColor').val(),
+            is_active: $('#clientActive').is(':checked')
+        };
+        
+        // Validações básicas
+        if (!clientData.company_name || !clientData.name || !clientData.email) {
+            showToast('Por favor, preencha todos os campos obrigatórios', 'error');
+            return;
+        }
+        
+        // Mostra loading
+        const saveBtn = $('button[onclick="saveClient()"]');
+        const originalText = saveBtn.html();
+        saveBtn.html('<i class="fas fa-spinner fa-spin me-2"></i>Salvando...').prop('disabled', true);
+        
+        // Chama API
+        const response = await apiClient.createClient(clientData);
+        
+        // Sucesso
+        showToast('Cliente criado com sucesso!', 'success');
+        closeModal('addClientModal');
+        
+        // Recarrega lista se estiver na seção de clientes
+        if ($('#manage-clients').is(':visible')) {
+            loadClients();
+        }
+        
+        // Atualiza estatísticas
+        loadOverviewData();
+        
+    } catch (error) {
+        console.error('Erro ao salvar cliente:', error);
+        showToast(error.message || 'Erro ao salvar cliente', 'error');
+    } finally {
+        // Remove loading
+        $('button[onclick="saveClient()"]').html('Salvar Cliente').prop('disabled', false);
+    }
+}
+
+async function saveDashboard() {
+    try {
+        // Coleta dados do formulário
+        const dashboardData = {
+            title: $('#dashboardTitle').val().trim(),
+            description: $('#dashboardDescription').val().trim() || null,
+            client_id: $('#dashboardClient').val(),
+            icon: $('#dashboardIcon').val(),
+            url: $('#dashboardUrl').val().trim(),
+            iframe_height: $('#dashboardHeight').val(),
+            is_active: $('#dashboardActive').is(':checked')
+        };
+        
+        // Validações básicas
+        if (!dashboardData.title || !dashboardData.client_id || !dashboardData.url) {
+            showToast('Por favor, preencha todos os campos obrigatórios', 'error');
+            return;
+        }
+        
+        // Mostra loading
+        const saveBtn = $('button[onclick="saveDashboard()"]');
+        const originalText = saveBtn.html();
+        saveBtn.html('<i class="fas fa-spinner fa-spin me-2"></i>Salvando...').prop('disabled', true);
+        
+        // Chama API
+        const response = await apiClient.createDashboard(dashboardData);
+        
+        // Sucesso
+        showToast('Dashboard criado com sucesso!', 'success');
+        closeModal('addDashboardModal');
+        
+        // Recarrega lista se estiver na seção de dashboards
+        if ($('#manage-dashboards').is(':visible')) {
+            loadDashboards();
+        }
+        
+        // Atualiza estatísticas
+        loadOverviewData();
+        
+    } catch (error) {
+        console.error('Erro ao salvar dashboard:', error);
+        showToast(error.message || 'Erro ao salvar dashboard', 'error');
+    } finally {
+        // Remove loading
+        $('button[onclick="saveDashboard()"]').html('Salvar Dashboard').prop('disabled', false);
+    }
+}
+
+// ===== UTILITY FUNCTIONS =====
+
+function getBadgeClass(subscriptionType) {
+    switch(subscriptionType) {
+        case 'basic': return 'bg-secondary';
+        case 'premium': return 'bg-primary';
+        case 'enterprise': return 'bg-success';
+        default: return 'bg-secondary';
+    }
+}
+
+function showDashboardPreview() {
+    const iframeCode = $('#dashboardUrl').val().trim();
+    const previewContainer = $('#dashboardPreviewModal');
+    
+    if (!iframeCode) {
+        previewContainer.html(`
+            <div class="text-center text-muted">
+                <i class="fas fa-eye fa-2x mb-2"></i>
+                <p>Cole o código iframe acima para ver o preview</p>
+            </div>
+        `);
+        return;
+    }
+    
+    // Tenta extrair URL do iframe
+    const urlMatch = iframeCode.match(/src=["']([^"']+)["']/);
+    if (urlMatch) {
+        const url = urlMatch[1];
+        previewContainer.html(`
+            <div class="preview-frame">
+                <iframe src="${url}" width="100%" height="300" frameborder="0"></iframe>
+            </div>
+            <small class="text-success mt-2 d-block">
+                <i class="fas fa-check me-1"></i>
+                Preview carregado com sucesso
+            </small>
+        `);
+    } else {
+        previewContainer.html(`
+            <div class="text-center text-warning">
+                <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                <p>Código iframe inválido</p>
+                <small>Verifique se o código está completo</small>
+            </div>
+        `);
+    }
+}
+
+function showToast(message, type = 'info') {
+    // Remove toasts existentes
+    $('.toast-notification').remove();
+    
+    const toastClass = type === 'success' ? 'bg-success' : type === 'error' ? 'bg-danger' : 'bg-info';
+    const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle';
+    const iconColor = type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6';
+    
+    const toast = $(`
+        <div class="toast-notification position-fixed animate__animated animate__fadeInRight" 
+             style="top: 20px; right: 20px; z-index: 9999; min-width: 300px; max-width: 500px;">
+            <div class="card border-0 shadow-lg">
+                <div class="card-body d-flex align-items-center p-3" style="background: linear-gradient(135deg, ${iconColor}15 0%, ${iconColor}05 100%);">
+                    <div class="flex-shrink-0 me-3">
+                        <i class="fas fa-${icon}" style="font-size: 24px; color: ${iconColor};"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <p class="mb-0 fw-semibold" style="color: #1f2937;">${message}</p>
+                    </div>
+                    <button type="button" class="btn-close btn-close-sm ms-2" onclick="$(this).closest('.toast-notification').remove()"></button>
+                </div>
+            </div>
+        </div>
+    `);
+    
+    $('body').append(toast);
+    
+    // Remove após 5 segundos com animação
+    setTimeout(() => {
+        toast.removeClass('animate__fadeInRight').addClass('animate__fadeOutRight');
+        setTimeout(() => toast.remove(), 500);
+    }, 5000);
+}
+
+// Funções de edição e exclusão funcionais
+function editDashboard(id) {
+    fetch(`/api/dashboards/${id}`)
+        .then(response => response.json())
+        .then(dashboard => {
+            document.getElementById('editDashboardId').value = dashboard.id;
+            document.getElementById('editDashboardTitle').value = dashboard.title;
+            document.getElementById('editDashboardDescription').value = dashboard.description || '';
+            document.getElementById('editDashboardClient').value = dashboard.client_id;
+            document.getElementById('editDashboardIcon').value = dashboard.icon || '📊';
+            document.getElementById('editDashboardCategory').value = dashboard.category || 'financeiro';
+            document.getElementById('editDashboardIframe').value = dashboard.iframe_url || '';
+            document.getElementById('editDashboardHeight').value = dashboard.iframe_height || '800';
+            document.getElementById('editDashboardActive').checked = dashboard.is_active;
+            
+            loadClientsForDropdown('editDashboardClient');
+            showModal('editDashboardModal');
+        })
+        .catch(error => {
+            console.error('Erro ao carregar dashboard:', error);
+            showToast('Erro ao carregar dados do dashboard', 'error');
+        });
+}
+
+function deleteDashboard(id, name) {
+    confirmDelete('dashboard', id, name);
+}
+
+function editUser(id) {
+    fetch(`/api/users/${id}`)
+        .then(response => response.json())
+        .then(user => {
+            document.getElementById('editUserId').value = user.id;
+            document.getElementById('editUserName').value = user.name;
+            document.getElementById('editUserEmail').value = user.email;
+            document.getElementById('editUserClient').value = user.client_id || '';
+            document.getElementById('editUserRole').value = user.role;
+            document.getElementById('editUserActive').checked = user.is_active;
+            
+            loadClientsForDropdown('editUserClient');
+            showModal('editUserModal');
+        })
+        .catch(error => {
+            console.error('Erro ao carregar usuário:', error);
+            showToast('Erro ao carregar dados do usuário', 'error');
+        });
+}
+
+function deleteUser(id, name) {
+    confirmDelete('user', id, name);
+}
+
+async function editClient(id) {
+    try {
+        const response = await apiClient.get(`/clients/${id}`);
+        const client = response;
+        
+        // Preencher o formulário de edição
+        document.getElementById('editClientId').value = client.id;
+        document.getElementById('editClientName').value = client.company_name;  // Razão Social
+        document.getElementById('editClientFantasyName').value = client.fantasy_name || '';
+        document.getElementById('editClientCnpj').value = client.cnpj || '';
+        document.getElementById('editClientContactName').value = client.name;  // Nome do contato
+        document.getElementById('editClientContactEmail').value = client.email;  // Email do contato
+        document.getElementById('editClientPhone').value = client.phone || '';
+        document.getElementById('editClientPlan').value = client.subscription_type;  // subscription_type não subscription_plan
+        document.getElementById('editClientSector').value = client.sector || '';
+        document.getElementById('editClientActive').checked = client.is_active;
+        
+        showModal('editClientModal');
+    } catch (error) {
+        console.error('Erro ao carregar cliente:', error);
+        showToast('Erro ao carregar dados do cliente', 'error');
+    }
+}
+
+function deleteClient(id, name) {
+    confirmDelete('client', id, name);
+}
+
+// Variáveis globais para controle de exclusão
+let deleteType = '';
+let deleteId = '';
+
+function confirmDelete(type, id, name) {
+    deleteType = type;
+    deleteId = id;
+    
+    const messages = {
+        user: `Tem certeza que deseja excluir o usuário "${name}"?`,
+        client: `Tem certeza que deseja excluir o cliente "${name}"?`,
+        dashboard: `Tem certeza que deseja excluir o dashboard "${name}"?`
+    };
+    
+    document.getElementById('deleteConfirmMessage').textContent = messages[type];
+    showModal('deleteConfirmModal');
+}
+
+function executeDelete() {
+    const endpoints = {
+        user: `/api/users/${deleteId}`,
+        client: `/api/clients/${deleteId}`,
+        dashboard: `/api/dashboards/${deleteId}`
+    };
+
+    fetch(endpoints[deleteType], {
+        method: 'DELETE'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.message || data.success) {
+            const itemName = deleteType === 'user' ? 'Usuário' : deleteType === 'client' ? 'Cliente' : 'Dashboard';
+            showToast(`${itemName} excluído com sucesso!`, 'success');
+            closeModal('deleteConfirmModal');
+            
+            // Recarregar a lista apropriada
+            if (deleteType === 'user') loadUsers();
+            else if (deleteType === 'client') loadClients();
+            else if (deleteType === 'dashboard') loadDashboards();
+        } else {
+            showToast(data.error || 'Erro ao excluir item', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Erro ao excluir:', error);
+        showToast('Erro ao excluir item', 'error');
+    });
+}
+
+// Event listeners para formulários de edição
+document.getElementById('editUserForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    updateUser();
+});
+
+document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+    executeDelete();
+});
+
+function updateUser() {
+    const userId = document.getElementById('editUserId').value;
+    const userData = {
+        name: document.getElementById('editUserName').value,
+        email: document.getElementById('editUserEmail').value,
+        client_id: document.getElementById('editUserClient').value || null,
+        role: document.getElementById('editUserRole').value,
+        is_active: document.getElementById('editUserActive').checked
+    };
+
+    fetch(`/api/users/${userId}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(userData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.user || data.message) {
+            showToast(data.message || 'Usuário atualizado com sucesso!', 'success');
+            closeModal('editUserModal');
+            loadUsers();
+        } else {
+            showToast(data.error || 'Erro ao atualizar usuário', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Erro ao atualizar usuário:', error);
+        showToast('Erro ao atualizar usuário', 'error');
+    });
+}
+
+function updateClient() {
+    const clientId = document.getElementById('editClientId').value;
+    const clientData = {
+        company_name: document.getElementById('editClientName').value,  // Razão Social
+        fantasy_name: document.getElementById('editClientFantasyName').value || null,
+        cnpj: document.getElementById('editClientCnpj').value || null,
+        name: document.getElementById('editClientContactName').value,  // Nome do contato
+        email: document.getElementById('editClientContactEmail').value,  // Email do contato
+        phone: document.getElementById('editClientPhone').value || null,
+        subscription_type: document.getElementById('editClientPlan').value,  // subscription_type
+        sector: document.getElementById('editClientSector').value || null,
+        is_active: document.getElementById('editClientActive').checked
+    };
+
+    fetch(`/api/clients/${clientId}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(clientData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.client || data.message) {
+            showToast(data.message || 'Cliente atualizado com sucesso!', 'success');
+            closeModal('editClientModal');
+            loadClients();
+        } else {
+            showToast(data.error || 'Erro ao atualizar cliente', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Erro ao atualizar cliente:', error);
+        showToast('Erro ao atualizar cliente', 'error');
+    });
+}
+
+function logout() {
+    authManager.logout();
+}
+
+
+
+/**
+ * Carrega analytics e estatísticas
+ */
+async function loadAnalytics() {
+    try {
+        showToast('Carregando analytics...', 'info');
+        
+        const response = await fetch('/api/analytics/stats');
+        const data = await response.json();
+        
+        if (data.success) {
+            // Atualizar cards de estatísticas
+            updateStatsCards(data.stats);
+            
+            // Criar gráficos
+            if (data.charts.login_data && data.charts.login_data.length > 0) {
+                createLoginChart(data.charts.login_data);
+            }
+            
+            if (data.charts.top_dashboards && data.charts.top_dashboards.length > 0) {
+                createTopDashboardsChart(data.charts.top_dashboards);
+            }
+            
+            // Atualizar atividade recente
+            updateRecentActivity(data.recent_activity);
+            
+            // Atualizar estatísticas de clientes
+            updateClientStats(data.client_stats);
+            
+            showToast('Analytics carregados com sucesso!', 'success');
+        } else {
+            throw new Error(data.error || 'Erro ao carregar analytics');
+        }
+    } catch (error) {
+        console.error('Erro ao carregar analytics:', error);
+        showToast('Erro ao carregar analytics: ' + error.message, 'error');
+    }
+}
+
+/**
+ * Atualiza cards de estatísticas
+ */
+function updateStatsCards(stats) {
+    // Atualizar números nos cards
+    const statsElements = {
+        'total-dashboards': stats.total_dashboards,
+        'total-users': stats.total_users,
+        'total-clients': stats.total_clients,
+        'total-views': stats.total_views
+    };
+
+    Object.keys(statsElements).forEach(id => {
+        const element = document.getElementById(id);
+        if (element) {
+            // Animação de contagem
+            animateNumber(element, parseInt(element.textContent) || 0, statsElements[id]);
+        }
+    });
+}
+
+/**
+ * Anima números nos cards
+ */
+function animateNumber(element, start, end) {
+    const duration = 1000; // 1 segundo
+    const startTime = performance.now();
+    
+    const animate = (currentTime) => {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        
+        const current = Math.floor(start + (end - start) * progress);
+        element.textContent = current.toLocaleString();
+        
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        }
+    };
+    
+    requestAnimationFrame(animate);
+}
+
+/**
+ * Cria gráfico de logins
+ */
+function createLoginChart(data) {
+    // Verificar se Chart.js está disponível
+    if (typeof Chart === 'undefined') {
+        console.warn('Chart.js não está carregado');
+        return;
+    }
+
+    const canvas = document.getElementById('loginChart');
+    if (!canvas) {
+        console.warn('Canvas loginChart não encontrado');
+        return;
+    }
+
+    // Usar o chartManager se disponível, senão criar gráfico simples
+    if (window.chartManager) {
+        window.chartManager.createLoginChart('loginChart', data);
+    } else {
+        // Fallback simples
+        const ctx = canvas.getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.map(item => item.date),
+                datasets: [{
+                    label: 'Logins',
+                    data: data.map(item => item.logins),
+                    borderColor: '#2563eb',
+                    backgroundColor: '#2563eb20',
+                    borderWidth: 2,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+}
+
+/**
+ * Cria gráfico de dashboards mais acessados
+ */
+function createTopDashboardsChart(data) {
+    if (typeof Chart === 'undefined') return;
+
+    const canvas = document.getElementById('topDashboardsChart');
+    if (!canvas) return;
+
+    if (window.chartManager) {
+        window.chartManager.createTopDashboardsChart('topDashboardsChart', data);
+    } else {
+        // Fallback simples
+        const ctx = canvas.getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: data.map(item => item.title.substring(0, 15) + '...'),
+                datasets: [{
+                    label: 'Visualizações',
+                    data: data.map(item => item.views),
+                    backgroundColor: '#059669'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+}
+
+/**
+ * Atualiza seção de atividade recente
+ */
+function updateRecentActivity(activities) {
+    const container = document.getElementById('recent-activity-list');
+    if (!container) return;
+
+    if (!activities || activities.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-center py-4">Nenhuma atividade recente</p>';
+        return;
+    }
+
+    const html = activities.map(activity => `
+        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+            <div class="flex-shrink-0">
+                <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-${getActivityIcon(activity.action)} text-blue-600 text-sm"></i>
+                </div>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-gray-900 truncate">
+                    ${activity.user_name}
+                </p>
+                <p class="text-sm text-gray-500 truncate">
+                    ${activity.description}
+                </p>
+            </div>
+            <div class="flex-shrink-0 text-xs text-gray-400">
+                ${activity.created_at}
+            </div>
+        </div>
+    `).join('');
+
+    container.innerHTML = html;
+}
+
+/**
+ * Retorna ícone baseado no tipo de ação
+ */
+function getActivityIcon(action) {
+    const icons = {
+        'login': 'sign-in-alt',
+        'logout': 'sign-out-alt',
+        'create_user': 'user-plus',
+        'create_client': 'building',
+        'create_dashboard': 'chart-bar',
+        'edit_user': 'user-edit',
+        'edit_client': 'edit',
+        'edit_dashboard': 'chart-line',
+        'delete_user': 'user-minus',
+        'delete_client': 'trash',
+        'delete_dashboard': 'trash-alt',
+        'view_dashboard': 'eye'
+    };
+    return icons[action] || 'info-circle';
+}
+
+/**
+ * Atualiza estatísticas de clientes
+ */
+function updateClientStats(clientStats) {
+    const container = document.getElementById('client-stats-list');
+    if (!container) return;
+
+    if (!clientStats || clientStats.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-center py-4">Nenhum cliente cadastrado</p>';
+        return;
+    }
+
+    const html = clientStats.map(client => `
+        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+            <div class="flex-1">
+                <h4 class="font-medium text-gray-900">${client.name}</h4>
+                <p class="text-sm text-gray-500">
+                    ${client.users} usuários • ${client.dashboards} dashboards
+                </p>
+            </div>
+            <div class="flex-shrink-0">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPlanBadgeClass(client.plan)}">
+                    ${client.plan.toUpperCase()}
+                </span>
+            </div>
+        </div>
+    `).join('');
+
+    container.innerHTML = html;
+}
+
+/**
+ * Retorna classe CSS para badge do plano
+ */
+function getPlanBadgeClass(plan) {
+    const classes = {
+        'basic': 'bg-gray-100 text-gray-800',
+        'premium': 'bg-blue-100 text-blue-800',
+        'enterprise': 'bg-purple-100 text-purple-800'
+    };
+    return classes[plan.toLowerCase()] || 'bg-gray-100 text-gray-800';
+}
+
+/**
+ * Exporta relatório
+ */
+async function exportReport(type = 'general', format = 'json') {
+    try {
+        showToast('Gerando relatório...', 'info');
+        
+        const response = await fetch('/api/analytics/export', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ type, format })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Criar e baixar arquivo
+            const blob = new Blob([JSON.stringify(data.data, null, 2)], { 
+                type: 'application/json' 
+            });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = data.filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            
+            showToast('Relatório exportado com sucesso!', 'success');
+        } else {
+            throw new Error(data.error || 'Erro ao exportar relatório');
+        }
+    } catch (error) {
+        console.error('Erro ao exportar relatório:', error);
+        showToast('Erro ao exportar relatório: ' + error.message, 'error');
+    }
+}
+
+
+// Funções de controle de modal
+function showModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function closeModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+        
+        // Limpar formulários se necessário
+        const form = modal.querySelector('form');
+        if (form) {
+            form.reset();
+        }
+    }
+}
+
+// Fechar modal ao clicar fora dele
+window.onclick = function(event) {
+    if (event.target.classList.contains('modal')) {
+        event.target.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    }
+}

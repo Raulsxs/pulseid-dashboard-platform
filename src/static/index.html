@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pulse Dashboard Platform - Login</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo">
+                    <i class="fas fa-chart-line"></i>
+                    Pulse Dashboard
+                </div>
+                <p class="login-subtitle">Plataforma Oficial PulseID - Business Intelligence</p>
+            </div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="email" class="form-label">
+                        <i class="fas fa-envelope me-2"></i>
+                        E-mail
+                    </label>
+                    <input 
+                        type="email" 
+                        id="email" 
+                        name="email" 
+                        class="form-control" 
+                        placeholder="seu@email.com"
+                        required
+                        autocomplete="email"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password" class="form-label">
+                        <i class="fas fa-lock me-2"></i>
+                        Senha
+                    </label>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        name="password" 
+                        class="form-control" 
+                        placeholder="••••••••"
+                        required
+                        autocomplete="current-password"
+                    >
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="loginBtn">
+                    <i class="fas fa-sign-in-alt me-2"></i>
+                    Entrar na Plataforma
+                </button>
+            </form>
+
+            <div id="loginMessage" class="text-center mt-3" style="display: none;"></div>
+
+            <div class="text-center mt-4">
+                <p class="text-muted">
+                    <small>
+                        <i class="fas fa-shield-alt me-1"></i>
+                        Plataforma segura e confiável | PulseID © 2025
+                    </small>
+                </p>
+                <p class="text-muted mt-2">
+                    <small>
+                        <i class="fas fa-envelope me-1"></i>
+                        contato@pulseid.com.br
+                    </small>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        $(document).ready(function() {
+            // Inicializa o formulário de login
+            $('#loginForm').on('submit', async function(e) {
+                e.preventDefault();
+                
+                const email = $('#email').val().trim();
+                const password = $('#password').val().trim();
+                
+                if (!email || !password) {
+                    showMessage('Por favor, preencha todos os campos', 'error');
+                    return;
+                }
+                
+                try {
+                    // Mostra loading
+                    const submitBtn = $('#loginForm button[type="submit"]');
+                    const originalText = submitBtn.html();
+                    submitBtn.html('<i class="fas fa-spinner fa-spin me-2"></i>Entrando...').prop('disabled', true);
+                    
+                    // Faz login via API
+                    const response = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ email, password })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        showMessage('Login realizado com sucesso!', 'success');
+                        
+                        // Redireciona baseado no papel do usuário
+                        setTimeout(() => {
+                            window.location.href = data.redirect_url || '/admin.html';
+                        }, 1000);
+                    } else {
+                        showMessage(data.error || 'Erro ao fazer login', 'error');
+                    }
+                    
+                } catch (error) {
+                    console.error('Erro no login:', error);
+                    showMessage('Erro de conexão. Tente novamente.', 'error');
+                } finally {
+                    // Remove loading
+                    $('#loginForm button[type="submit"]').html('Entrar').prop('disabled', false);
+                }
+            });
+        });
+        
+        function showMessage(message, type) {
+            const messageDiv = $('#loginMessage');
+            messageDiv.removeClass('alert-success alert-danger alert-info')
+                     .addClass(`alert alert-${type === 'success' ? 'success' : type === 'error' ? 'danger' : 'info'}`)
+                     .html(`<i class="fas fa-${type === 'success' ? 'check' : type === 'error' ? 'exclamation-triangle' : 'info'} me-2"></i>${message}`)
+                     .show();
+            
+            if (type === 'success') {
+                setTimeout(() => messageDiv.hide(), 3000);
+            }
+        }
+    </script>
+</body>
+</html>
+
