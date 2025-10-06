@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request, session
 from datetime import datetime, timedelta
 from sqlalchemy import func, desc
-from models.user import User
+from models.user import User, db
 from models.client import Client
 from models.dashboard import Dashboard
 from models.activity_log import ActivityLog
@@ -223,3 +223,227 @@ def get_analytics_overview():
         traceback.print_exc()
         return jsonify({'error': 'Erro interno do servidor'}), 500
 
+
+
+@analytics_bp.route('/api/analytics/dashboard-views', methods=['GET'])
+def get_dashboard_views():
+    """Retorna estatísticas de visualizações de dashboards"""
+    try:
+        if 'user_id' not in session:
+            return jsonify({'error': 'Não autorizado'}), 401
+        
+        from models.dashboard_view import DashboardView
+        
+        # Parâmetros de período
+        period = request.args.get('period', '7')  # dias
+        days = int(period)
+        start_date = datetime.now() - timedelta(days=days)
+        
+        # Visualizações por dashboard
+        dashboard_views = db.session.query(
+            Dashboard.title,
+            func.count(DashboardView.id).label('views')
+        ).join(
+            DashboardView, Dashboard.id == DashboardView.dashboard_id
+        ).filter(
+            DashboardView.viewed_at >= start_date
+        ).group_by(
+            Dashboard.id, Dashboard.title
+        ).order_by(
+            desc('views')
+        ).limit(10).all()
+        
+        # Visualizações por dia
+        daily_views = []
+        for i in range(days):
+            date = datetime.now() - timedelta(days=i)
+            date_start = date.replace(hour=0, minute=0, second=0, microsecond=0)
+            date_end = date.replace(hour=23, minute=59, second=59, microsecond=999999)
+            
+            view_count = DashboardView.query.filter(
+                DashboardView.viewed_at >= date_start,
+                DashboardView.viewed_at <= date_end
+            ).count()
+            
+            daily_views.append({
+                'date': date.strftime('%d/%m'),
+                'views': view_count
+            })
+        
+        daily_views.reverse()
+        
+        return jsonify({
+            'success': True,
+            'dashboard_views': [
+                {'dashboard': dv[0], 'views': dv[1]} 
+                for dv in dashboard_views
+            ],
+            'daily_views': daily_views,
+            'total_views': sum(dv[1] for dv in dashboard_views)
+        })
+        
+    except Exception as e:
+        print(f"Erro ao obter visualizações: {e}")
+        return jsonify({'error': 'Erro interno do servidor'}), 500
+
+@analytics_bp.route('/api/analytics/user-activity', methods=['GET'])
+def get_user_activity():
+    """Retorna estatísticas de atividade de usuários"""
+    try:
+        if 'user_id' not in session:
+            return jsonify({'error': 'Não autorizado'}), 401
+        
+        from models.dashboard_view import DashboardView
+        
+        period = request.args.get('period', '30')
+        days = int(period)
+        start_date = datetime.now() - timedelta(days=days)
+        
+        # Usuários mais ativos (por visualizações)
+        active_users = db.session.query(
+            User.name,
+            func.count(DashboardView.id).label('views')
+        ).join(
+            DashboardView, User.id == DashboardView.user_id
+        ).filter(
+            DashboardView.viewed_at >= start_date
+        ).group_by(
+            User.id, User.name
+        ).order_by(
+            desc('views')
+        ).limit(10).all()
+        
+        # Taxa de engajamento (usuários ativos / total)
+        total_users = User.query.filter_by(is_active=True).count()
+        active_user_count = db.session.query(
+            func.count(func.distinct(DashboardView.user_id))
+        ).filter(
+            DashboardView.viewed_at >= start_date
+        ).scalar()
+        
+        engagement_rate = (active_user_count / total_users * 100) if total_users > 0 else 0
+        
+        return jsonify({
+            'success': True,
+            'active_users': [
+                {'user': au[0], 'views': au[1]} 
+                for au in active_users
+            ],
+            'engagement_rate': round(engagement_rate, 2),
+            'total_users': total_users,
+            'active_users_count': active_user_count
+        })
+        
+    except Exception as e:
+        print(f"Erro ao obter atividade de usuários: {e}")
+        return jsonify({'error': 'Erro interno do servidor'}), 500
+
+@analytics_bp.route('/api/analytics/export-advanced', methods=['POST'])
+def export_advanced_report():
+    """Exporta relatórios avançados com múltiplos formatos"""
+    try:
+        if 'user_id' not in session:
+            return jsonify({'error': 'Não autorizado'}), 401
+        
+        from models.dashboard_view import DashboardView
+        from models.comment import Comment
+        
+        data = request.get_json()
+        report_type = data.get('type', 'dashboard_views')
+        format_type = data.get('format', 'json')
+        period = int(data.get('period', '30'))
+        
+        start_date = datetime.now() - timedelta(days=period)
+        
+        if report_type == 'dashboard_views':
+            # Relatório de visualizações
+            views = db.session.query(
+                Dashboard.title,
+                Dashboard.category,
+                Client.company_name,
+                func.count(DashboardView.id).label('views'),
+                func.avg(DashboardView.duration_seconds).label('avg_duration')
+            ).join(
+                DashboardView, Dashboard.id == DashboardView.dashboard_id
+            ).join(
+                Client, Dashboard.client_id == Client.id
+            ).filter(
+                DashboardView.viewed_at >= start_date
+            ).group_by(
+                Dashboard.id, Dashboard.title, Dashboard.category, Client.company_name
+            ).all()
+            
+            report_data = {
+                'report_type': 'Visualizações de Dashboards',
+                'period': f'Últimos {period} dias',
+                'generated_at': datetime.now().isoformat(),
+                'data': [
+                    {
+                        'dashboard': v[0],
+                        'category': v[1],
+                        'client': v[2],
+                        'views': v[3],
+                        'avg_duration_minutes': round(v[4] / 60, 2) if v[4] else 0
+                    } for v in views
+                ]
+            }
+            
+        elif report_type == 'user_engagement':
+            # Relatório de engajamento
+            users = db.session.query(
+                User.name,
+                User.email,
+                Client.company_name,
+                func.count(DashboardView.id).label('views'),
+                func.count(Comment.id).label('comments')
+            ).outerjoin(
+                DashboardView, User.id == DashboardView.user_id
+            ).outerjoin(
+                Comment, User.id == Comment.user_id
+            ).outerjoin(
+                Client, User.client_id == Client.id
+            ).filter(
+                User.is_active == True
+            ).group_by(
+                User.id, User.name, User.email, Client.company_name
+            ).all()
+            
+            report_data = {
+                'report_type': 'Engajamento de Usuários',
+                'period': f'Últimos {period} dias',
+                'generated_at': datetime.now().isoformat(),
+                'data': [
+                    {
+                        'user': u[0],
+                        'email': u[1],
+                        'client': u[2] or 'N/A',
+                        'views': u[3],
+                        'comments': u[4]
+                    } for u in users
+                ]
+            }
+            
+        else:
+            return jsonify({'error': 'Tipo de relatório inválido'}), 400
+        
+        # Retornar dados
+        if format_type == 'json':
+            return jsonify({
+                'success': True,
+                'data': report_data,
+                'filename': f'relatorio_{report_type}_{datetime.now().strftime("%Y%m%d_%H%M%S")}.json'
+            })
+        elif format_type == 'csv':
+            # TODO: Implementar exportação CSV
+            return jsonify({'error': 'Formato CSV em desenvolvimento'}), 501
+        elif format_type == 'pdf':
+            # TODO: Implementar exportação PDF
+            return jsonify({'error': 'Formato PDF em desenvolvimento'}), 501
+        else:
+            return jsonify({'error': 'Formato não suportado'}), 400
+            
+    except Exception as e:
+        print(f"Erro ao exportar relatório avançado: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': 'Erro interno do servidor'}), 500

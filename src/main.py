@@ -8,14 +8,39 @@ from flask_cors import CORS
 from models.user import db, User
 from models.client import Client
 from models.dashboard import Dashboard, UserDashboard
+from models.notification import Notification
+from models.favorite import Favorite
+from models.dashboard_view import DashboardView
+from models.comment import Comment
 
 def create_app():
     app = Flask(__name__, static_folder='static')
     
     # Configurações
     app.config['SECRET_KEY'] = 'pulse-dashboard-secret-key-2024'
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'
+    
+    # Configuração do banco de dados MySQL
+    # Usa variáveis de ambiente se disponíveis, senão usa SQLite como fallback
+    mysql_host = os.getenv('MYSQL_HOST', 'localhost')
+    mysql_port = os.getenv('MYSQL_PORT', '3306')
+    mysql_user = os.getenv('MYSQL_USER', 'root')
+    mysql_password = os.getenv('MYSQL_PASSWORD', '')
+    mysql_database = os.getenv('MYSQL_DATABASE', 'pulse_dashboard')
+    
+    if mysql_host and mysql_user and mysql_database:
+        # Configuração MySQL
+        app.config['SQLALCHEMY_DATABASE_URI'] = f'mysql+pymysql://{mysql_user}:{mysql_password}@{mysql_host}:{mysql_port}/{mysql_database}?charset=utf8mb4'
+        print(f"Usando MySQL: {mysql_user}@{mysql_host}:{mysql_port}/{mysql_database}")
+    else:
+        # Fallback para SQLite
+        app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///app.db'
+        print("Usando SQLite (fallback)")
+    
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+        'pool_pre_ping': True,
+        'pool_recycle': 300,
+    }
     
     # Inicializa extensões
     db.init_app(app)
@@ -31,6 +56,10 @@ def create_app():
     from routes.client import client_bp
     from routes.dashboard_user import dashboard_user_bp
     from routes.analytics import analytics_bp
+    from routes.notification import notification_bp
+    from routes.favorite import favorite_bp
+    from routes.dashboard_view_route import dashboard_view_bp
+    from routes.comment import comment_bp
     
     app.register_blueprint(auth_bp, url_prefix='/api')
     app.register_blueprint(user_bp, url_prefix='/api')
@@ -38,6 +67,10 @@ def create_app():
     app.register_blueprint(client_bp, url_prefix='/api')
     app.register_blueprint(dashboard_user_bp, url_prefix='/api')
     app.register_blueprint(analytics_bp, url_prefix='/api')
+    app.register_blueprint(notification_bp, url_prefix='/api')
+    app.register_blueprint(favorite_bp, url_prefix='/api')
+    app.register_blueprint(dashboard_view_bp, url_prefix='/api')
+    app.register_blueprint(comment_bp, url_prefix='/api')
     
     # Rota para servir arquivos estáticos
     @app.route('/')

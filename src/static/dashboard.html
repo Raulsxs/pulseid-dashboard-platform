@@ -630,6 +630,12 @@
                 </a>
                 
                 <div class="user-info">
+                    <!-- Ícone de Notificações -->
+                    <div class="notification-icon" onclick="toggleNotifications()" style="position: relative; margin-right: 1rem; cursor: pointer;">
+                        <i class="fas fa-bell" style="font-size: 1.5rem; color: var(--pulse-primary);"></i>
+                        <span id="notificationBadge" class="notification-badge" style="display: none; position: absolute; top: -5px; right: -5px; background: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; font-weight: 600;">0</span>
+                    </div>
+                    
                     <div class="user-avatar" id="userAvatar">
                         <i class="fas fa-user"></i>
                     </div>
@@ -755,6 +761,24 @@
         </div>
     </div>
 
+    <!-- Dropdown de Notificações -->
+    <div id="notificationDropdown" class="notification-dropdown" style="display: none; position: fixed; top: 70px; right: 20px; width: 400px; max-height: 500px; background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); z-index: 1000; overflow: hidden;">
+        <div style="padding: 1rem; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center;">
+            <h6 style="margin: 0; font-weight: 600;">Notificações</h6>
+            <button onclick="markAllAsRead()" style="background: none; border: none; color: var(--pulse-primary); cursor: pointer; font-size: 0.875rem;">
+                Marcar todas como lidas
+            </button>
+        </div>
+        <div id="notificationList" style="max-height: 400px; overflow-y: auto;">
+            <!-- Notificações serão carregadas aqui -->
+        </div>
+        <div style="padding: 1rem; border-top: 1px solid #e5e7eb; text-align: center;">
+            <a href="#" onclick="viewAllNotifications(); return false;" style="color: var(--pulse-primary); text-decoration: none; font-size: 0.875rem;">
+                Ver todas as notificações
+            </a>
+        </div>
+    </div>
+
     <!-- Dashboard Viewer Modal -->
     <div id="dashboardViewerModal" class="modal">
         <div class="modal-dialog">
@@ -785,6 +809,7 @@
     <!-- Scripts -->
     <script src="js/api.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/notifications_favorites.js"></script>
     <script src="js/dashboard.js"></script>
 </body>
 </html>
