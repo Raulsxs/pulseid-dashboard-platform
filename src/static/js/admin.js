@@ -439,7 +439,7 @@ async function saveDashboard() {
             description,
             client_id: parseInt(client_id),
             icon,
-            iframe_url: url,
+            url: url,
             iframe_height,
             is_active
         };
