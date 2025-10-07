@@ -253,3 +253,41 @@ def update_dashboard_permissions(dashboard_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
+
+
+@dashboard_bp.route("/api/dashboards/user", methods=["GET"])
+def get_user_dashboards():
+    """Lista todos os dashboards que o usuário tem acesso"""
+    user = require_auth()
+    if not user:
+        return jsonify({"error": "Acesso negado"}), 403
+    
+    if user.role in ["super_admin", "admin"]:
+        # Super admin vê todos os dashboards, admin de cliente vê apenas dashboards do seu cliente
+        if user.client_id is None:  # Super admin
+            dashboards = Dashboard.query.filter_by(is_active=True).all()
+        else:  # Admin de cliente
+            dashboards = Dashboard.query.filter_by(client_id=user.client_id, is_active=True).all()
+    else:
+        # Usuário comum vê apenas dashboards que tem permissão
+        user_dashboard_ids = db.session.query(UserDashboard.dashboard_id).filter_by(user_id=user.id).all()
+        dashboard_ids = [id[0] for id in user_dashboard_ids]
+        if not dashboard_ids:
+            return jsonify([]), 200
+        dashboards = Dashboard.query.filter(Dashboard.id.in_(dashboard_ids), Dashboard.is_active == True).all()
+    
+    # Retorna dashboards com informações do cliente
+    result = []
+    for dashboard in dashboards:
+        data = {
+            'id': dashboard.id,
+            'title': dashboard.title,
+            'description': dashboard.description,
+            'url': dashboard.url,
+            'client_id': dashboard.client_id,
+            'client_name': dashboard.client.name if dashboard.client else None,
+            'created_at': dashboard.created_at.isoformat() if dashboard.created_at else None
+        }
+        result.append(data)
+    
+    return jsonify(result), 200

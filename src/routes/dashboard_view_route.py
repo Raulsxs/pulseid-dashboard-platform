@@ -3,72 +3,93 @@ from models.user import db
 from models.dashboard_view import DashboardView
 from models.dashboard import Dashboard
 from sqlalchemy import func, desc
+from datetime import datetime
 
 dashboard_view_bp = Blueprint('dashboard_view', __name__)
 
-@dashboard_view_bp.route('/dashboards/<int:dashboard_id>/view', methods=['POST'])
-def register_view(dashboard_id):
-    """Registra visualização de dashboard"""
+@dashboard_view_bp.route('/api/dashboard-views', methods=['POST'])
+def create_view():
+    """Registra uma visualização de dashboard"""
     if 'user_id' not in session:
         return jsonify({'error': 'Não autorizado'}), 401
     
     user_id = session['user_id']
     data = request.get_json()
+    dashboard_id = data.get('dashboard_id')
     duration_seconds = data.get('duration_seconds', 0)
+    
+    if not dashboard_id:
+        return jsonify({'error': 'dashboard_id é obrigatório'}), 400
     
     # Verifica se o dashboard existe
     dashboard = Dashboard.query.get(dashboard_id)
     if not dashboard:
         return jsonify({'error': 'Dashboard não encontrado'}), 404
     
-    # Registra visualização
+    # Cria registro de visualização
     view = DashboardView(
         user_id=user_id,
         dashboard_id=dashboard_id,
-        duration_seconds=duration_seconds
+        duration_seconds=duration_seconds,
+        viewed_at=datetime.utcnow()
     )
     db.session.add(view)
     db.session.commit()
     
-    return jsonify({'message': 'Visualização registrada'})
+    return jsonify({
+        'message': 'Visualização registrada',
+        'id': view.id
+    }), 201
 
-@dashboard_view_bp.route('/user/recent-dashboards', methods=['GET'])
-def get_recent_dashboards():
-    """Lista dashboards recentemente visualizados pelo usuário"""
+@dashboard_view_bp.route('/api/dashboard-views/recent', methods=['GET'])
+def get_recent_views():
+    """Lista dashboards visualizados recentemente pelo usuário"""
     if 'user_id' not in session:
         return jsonify({'error': 'Não autorizado'}), 401
     
     user_id = session['user_id']
     limit = request.args.get('limit', 10, type=int)
     
-    # Busca as visualizações mais recentes (última visualização de cada dashboard)
-    subquery = db.session.query(
-        DashboardView.dashboard_id,
-        func.max(DashboardView.viewed_at).label('last_viewed')
-    ).filter(
-        DashboardView.user_id == user_id
-    ).group_by(
-        DashboardView.dashboard_id
-    ).subquery()
+    # Busca visualizações recentes (últimas únicas por dashboard)
+    recent_views = db.session.query(DashboardView).filter_by(user_id=user_id)\
+        .order_by(desc(DashboardView.viewed_at))\
+        .limit(limit * 2)\
+        .all()
     
-    recent_views = db.session.query(DashboardView).join(
-        subquery,
-        (DashboardView.dashboard_id == subquery.c.dashboard_id) &
-        (DashboardView.viewed_at == subquery.c.last_viewed)
-    ).filter(
-        DashboardView.user_id == user_id
-    ).order_by(
-        desc(DashboardView.viewed_at)
-    ).limit(limit).all()
+    # Remove duplicatas mantendo apenas a visualização mais recente de cada dashboard
+    seen_dashboards = set()
+    unique_views = []
+    for view in recent_views:
+        if view.dashboard_id not in seen_dashboards:
+            seen_dashboards.add(view.dashboard_id)
+            unique_views.append(view)
+            if len(unique_views) >= limit:
+                break
     
-    dashboard_ids = [v.dashboard_id for v in recent_views]
-    dashboards = Dashboard.query.filter(Dashboard.id.in_(dashboard_ids)).all()
+    return jsonify([{
+        'id': v.id,
+        'dashboard_id': v.dashboard_id,
+        'viewed_at': v.viewed_at.isoformat() if v.viewed_at else None
+    } for v in unique_views])
+
+@dashboard_view_bp.route('/api/dashboard-views/stats', methods=['GET'])
+def get_view_stats():
+    """Retorna estatísticas de visualizações do usuário"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Não autorizado'}), 401
     
-    # Ordena dashboards pela ordem das visualizações
-    dashboards_dict = {d.id: d for d in dashboards}
-    ordered_dashboards = [dashboards_dict[vid] for vid in dashboard_ids if vid in dashboards_dict]
+    user_id = session['user_id']
+    
+    # Total de visualizações
+    total_views = DashboardView.query.filter_by(user_id=user_id).count()
+    
+    # Dashboards únicos visualizados
+    unique_dashboards = db.session.query(DashboardView.dashboard_id)\
+        .filter_by(user_id=user_id)\
+        .distinct()\
+        .count()
     
     return jsonify({
-        'dashboards': [d.to_dict() for d in ordered_dashboards],
-        'total': len(ordered_dashboards)
+        'total_views': total_views,
+        'unique_dashboards': unique_dashboards
     })
