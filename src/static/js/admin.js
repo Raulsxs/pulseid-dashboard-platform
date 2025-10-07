@@ -420,48 +420,69 @@ async function saveClient() {
 async function saveDashboard() {
     try {
         // Coleta dados do formulário
-        const dashboardData = {
-            title: $('#dashboardTitle').val().trim(),
-            description: $('#dashboardDescription').val().trim() || null,
-            client_id: $('#dashboardClient').val(),
-            icon: $('#dashboardIcon').val(),
-            url: $('#dashboardUrl').val().trim(),
-            iframe_height: $('#dashboardHeight').val(),
-            is_active: $('#dashboardActive').is(':checked')
-        };
+        const title = document.getElementById('dashboardTitle').value.trim();
+        const description = document.getElementById('dashboardDescription').value.trim() || null;
+        const client_id = document.getElementById('dashboardClient').value;
+        const icon = document.getElementById('dashboardIcon').value;
+        const url = document.getElementById('dashboardUrl').value.trim();
+        const iframe_height = document.getElementById('dashboardHeight').value;
+        const is_active = document.getElementById('dashboardActive').checked;
         
         // Validações básicas
-        if (!dashboardData.title || !dashboardData.client_id || !dashboardData.url) {
+        if (!title || !client_id || !url) {
             showToast('Por favor, preencha todos os campos obrigatórios', 'error');
             return;
         }
         
+        const dashboardData = {
+            title,
+            description,
+            client_id: parseInt(client_id),
+            icon,
+            iframe_url: url,
+            iframe_height,
+            is_active
+        };
+        
         // Mostra loading
-        const saveBtn = $('button[onclick="saveDashboard()"]');
-        const originalText = saveBtn.html();
-        saveBtn.html('<i class="fas fa-spinner fa-spin me-2"></i>Salvando...').prop('disabled', true);
+        const saveBtn = document.querySelector('button[onclick="saveDashboard()"]');
+        if (saveBtn) {
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Salvando...';
+            saveBtn.disabled = true;
+        }
         
         // Chama API
-        const response = await apiClient.createDashboard(dashboardData);
+        const response = await fetch('/api/dashboards', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(dashboardData)
+        });
+        
+        const data = await response.json();
+        
+        if (!response.ok) {
+            throw new Error(data.error || 'Erro ao salvar dashboard');
+        }
         
         // Sucesso
         showToast('Dashboard criado com sucesso!', 'success');
         closeModal('addDashboardModal');
         
-        // Recarrega lista se estiver na seção de dashboards
-        if ($('#manage-dashboards').is(':visible')) {
-            loadDashboards();
-        }
-        
-        // Atualiza estatísticas
-        loadOverviewData();
+        // Recarrega lista
+        loadDashboards();
         
     } catch (error) {
         console.error('Erro ao salvar dashboard:', error);
         showToast(error.message || 'Erro ao salvar dashboard', 'error');
     } finally {
         // Remove loading
-        $('button[onclick="saveDashboard()"]').html('Salvar Dashboard').prop('disabled', false);
+        const saveBtn = document.querySelector('button[onclick="saveDashboard()"]');
+        if (saveBtn) {
+            saveBtn.innerHTML = 'Salvar Dashboard';
+            saveBtn.disabled = false;
+        }
     }
 }
 
