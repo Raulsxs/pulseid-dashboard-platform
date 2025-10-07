@@ -1436,19 +1436,16 @@ async function viewDashboard(dashboardId) {
             }
         }
         
-        // Criar modal de visualização em tela cheia
+        // Criar modal de visualização em tela cheia usando classes CSS
         const modalHtml = `
-            <div id="viewDashboardModal" class="modal" style="display: flex; z-index: 10000;">
-                <div class="modal-dialog" style="max-width: 98%; width: 98%; height: 98vh; margin: 1vh auto;">
-                    <div class="modal-header" style="padding: 1rem; background: #1e40af; color: white;">
-                        <h5 class="modal-title" style="margin: 0; font-size: 1.25rem;">${dashboard.title}</h5>
-                        <button class="btn-close" onclick="closeModal('viewDashboardModal')" style="background: white; color: #1e40af; border: none; font-size: 1.5rem; cursor: pointer; padding: 0.5rem 1rem; border-radius: 4px;">&times;</button>
+            <div id="viewDashboardModal" class="modal modal-fullscreen show">
+                <div class="modal-dialog">
+                    <div class="modal-header">
+                        <h5 class="modal-title">${dashboard.title}</h5>
+                        <button class="close" onclick="closeModal('viewDashboardModal')">&times;</button>
                     </div>
-                    <div class="modal-body" style="padding: 0; height: calc(98vh - 80px); overflow: hidden;">
-                        <iframe src="${iframeUrl}" 
-                                style="width: 100%; height: 100%; border: none;"
-                                allowfullscreen>
-                        </iframe>
+                    <div class="modal-body">
+                        <iframe src="${iframeUrl}" allowfullscreen></iframe>
                     </div>
                 </div>
             </div>
