@@ -1033,11 +1033,11 @@ input[type="text"] {
 
 /* Dashboard Viewer Modal */
 .modal-fullscreen .modal-dialog {
-    max-width: 98vw;
-    width: 98vw;
-    height: 98vh;
-    max-height: 98vh;
-    margin: 1vh auto;
+    max-width: 99.5vw;
+    width: 99.5vw;
+    height: 99.5vh;
+    max-height: 99.5vh;
+    margin: 0.25vh auto;
     display: flex;
     flex-direction: column;
 }
@@ -1052,20 +1052,42 @@ input[type="text"] {
 }
 
 .modal-fullscreen .modal-header {
-    padding: 0.75rem 1.5rem;
-    border-bottom: 1px solid #e2e8f0;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     display: flex;
     justify-content: space-between;
     align-items: center;
     background: var(--pulse-primary);
     color: white;
     flex-shrink: 0;
+    min-height: 45px;
 }
 
 .modal-fullscreen .modal-title {
-    font-size: 1.1rem;
+    font-size: 0.95rem;
     font-weight: 600;
     color: white;
+    margin: 0;
+}
+
+.modal-fullscreen .modal-header .close {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 1.5rem;
+    cursor: pointer;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+.modal-fullscreen .modal-header .close:hover {
+    background: rgba(255, 255, 255, 0.1);
 }
 
 .modal-fullscreen .modal-body {
@@ -1074,6 +1096,7 @@ input[type="text"] {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    background: #f8fafc;
 }
 
 .modal-fullscreen .modal-body iframe {
