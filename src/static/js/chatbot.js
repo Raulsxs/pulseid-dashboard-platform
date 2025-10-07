@@ -230,11 +230,18 @@ class PulseChatbot {
     }
 }
 
-// Inicializar chatbot quando o DOM estiver pronto
-document.addEventListener('DOMContentLoaded', () => {
-    // Verificar se o usuário está logado
+// Função para inicializar o chatbot
+function initChatbot() {
     const token = localStorage.getItem('token');
-    if (token) {
-        new PulseChatbot();
+    if (token && !window.pulseChatbotInstance) {
+        window.pulseChatbotInstance = new PulseChatbot();
     }
-});
+}
+
+// Inicializar chatbot quando o DOM estiver pronto
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initChatbot);
+} else {
+    // DOM já está pronto, inicializar imediatamente
+    initChatbot();
+}
