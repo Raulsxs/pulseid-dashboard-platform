@@ -557,10 +557,7 @@ function editDashboard(id) {
             document.getElementById('editDashboardTitle').value = dashboard.title;
             document.getElementById('editDashboardDescription').value = dashboard.description || '';
             document.getElementById('editDashboardClient').value = dashboard.client_id;
-            document.getElementById('editDashboardIcon').value = dashboard.icon || '📊';
-            document.getElementById('editDashboardCategory').value = dashboard.category || 'financeiro';
             document.getElementById('editDashboardIframe').value = dashboard.iframe_url || '';
-            document.getElementById('editDashboardHeight').value = dashboard.iframe_height || '800';
             document.getElementById('editDashboardActive').checked = dashboard.is_active;
             
             loadClientsForDropdown('editDashboardClient');
