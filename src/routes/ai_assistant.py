@@ -2,14 +2,47 @@ from flask import Blueprint, request, jsonify, session
 from models.user import db, User
 from models.dashboard import Dashboard
 from models.dashboard_view import DashboardView
-from openai import OpenAI
 import os
+import requests
 from datetime import datetime, timedelta
 
 ai_assistant_bp = Blueprint('ai_assistant', __name__)
 
-# Inicializar cliente OpenAI
-client = OpenAI()
+# Configuração da API OpenAI
+OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
+OPENAI_API_BASE = os.getenv('OPENAI_API_BASE', 'https://api.openai.com/v1')
+
+def call_openai_api(messages, temperature=0.7, max_tokens=500):
+    """Chama a API da OpenAI usando requests"""
+    try:
+        headers = {
+            'Authorization': f'Bearer {OPENAI_API_KEY}',
+            'Content-Type': 'application/json'
+        }
+        
+        data = {
+            'model': 'gpt-4.1-mini',
+            'messages': messages,
+            'temperature': temperature,
+            'max_tokens': max_tokens
+        }
+        
+        response = requests.post(
+            f'{OPENAI_API_BASE}/chat/completions',
+            headers=headers,
+            json=data,
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            return response.json()['choices'][0]['message']['content']
+        else:
+            print(f"Erro na API OpenAI: {response.status_code} - {response.text}")
+            return None
+            
+    except Exception as e:
+        print(f"Erro ao chamar API OpenAI: {str(e)}")
+        return None
 
 def require_auth():
     """Verifica se o usuário está autenticado"""
@@ -117,8 +150,7 @@ Seja sempre prestativo, educativo e focado em ajudar o gestor a tomar melhores d
                     system_prompt += f"\nDescrição: {dashboard.description}"
         
         # Chamar API da OpenAI
-        response = client.chat.completions.create(
-            model="gpt-4.1-mini",
+        assistant_message = call_openai_api(
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": message}
@@ -127,7 +159,8 @@ Seja sempre prestativo, educativo e focado em ajudar o gestor a tomar melhores d
             max_tokens=500
         )
         
-        assistant_message = response.choices[0].message.content
+        if not assistant_message:
+            assistant_message = "Desculpe, não consegui processar sua mensagem no momento. Por favor, tente novamente."
         
         return jsonify({
             'message': assistant_message,
@@ -167,8 +200,7 @@ Visualizações nos últimos 7 dias: {recent_views}
 
 Gere 3 insights no formato de lista, cada um com no máximo 100 caracteres."""
 
-        response = client.chat.completions.create(
-            model="gpt-4.1-mini",
+        insights_text = call_openai_api(
             messages=[
                 {"role": "system", "content": "Você é um analista de BI que gera insights concisos e acionáveis."},
                 {"role": "user", "content": prompt}
@@ -177,7 +209,8 @@ Gere 3 insights no formato de lista, cada um com no máximo 100 caracteres."""
             max_tokens=300
         )
         
-        insights_text = response.choices[0].message.content
+        if not insights_text:
+            insights_text = "• Dashboard com bom potencial de uso\n• Recomenda-se análise regular\n• Dados atualizados disponíveis"
         
         # Processar insights (assumindo que vem em formato de lista)
         insights = [line.strip('- ').strip() for line in insights_text.split('\n') if line.strip()]
@@ -217,8 +250,7 @@ O resumo deve explicar:
 
 Use linguagem profissional mas acessível."""
 
-        response = client.chat.completions.create(
-            model="gpt-4.1-mini",
+        summary = call_openai_api(
             messages=[
                 {"role": "system", "content": "Você é um consultor de BI que cria resumos executivos claros e concisos."},
                 {"role": "user", "content": prompt}
@@ -227,7 +259,8 @@ Use linguagem profissional mas acessível."""
             max_tokens=300
         )
         
-        summary = response.choices[0].message.content
+        if not summary:
+            summary = f"O dashboard '{dashboard.title}' fornece visualizações importantes para análise de negócios. Recomendado para gestores e analistas que precisam acompanhar métricas-chave e tomar decisões baseadas em dados."
         
         return jsonify({
             'dashboard_id': dashboard_id,
@@ -289,8 +322,7 @@ Dashboards não visualizados:
 
 Retorne apenas os títulos dos 3 dashboards recomendados, um por linha, sem numeração ou marcadores."""
 
-        response = client.chat.completions.create(
-            model="gpt-4.1-mini",
+        recommended_text = call_openai_api(
             messages=[
                 {"role": "system", "content": "Você é um sistema de recomendação inteligente que sugere dashboards relevantes."},
                 {"role": "user", "content": prompt}
@@ -299,7 +331,9 @@ Retorne apenas os títulos dos 3 dashboards recomendados, um por linha, sem nume
             max_tokens=200
         )
         
-        recommended_titles = [line.strip() for line in response.choices[0].message.content.split('\n') if line.strip()]
+        recommended_titles = []
+        if recommended_text:
+            recommended_titles = [line.strip() for line in recommended_text.split('\n') if line.strip()]
         
         # Encontrar os dashboards correspondentes
         recommendations = []
