@@ -102,7 +102,11 @@ def create_dashboard():
             iframe_height=data.get("iframe_height", "1060px"),
             client_id=client_id,
             created_by=admin.id,
-            is_active=data.get("is_active", True)
+            is_active=data.get("is_active", True),
+            business_context=data.get("business_context"),
+            dashboard_objective=data.get("dashboard_objective"),
+            goals_metrics=data.get("goals_metrics"),
+            data_description=data.get("data_description")
         )
         
         db.session.add(new_dashboard)

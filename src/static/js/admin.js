@@ -428,6 +428,12 @@ async function saveDashboard() {
         const iframe_height = document.getElementById('dashboardHeight').value;
         const is_active = document.getElementById('dashboardActive').checked;
         
+        // Coleta dados de briefing
+        const business_context = document.getElementById('dashboardBusinessContext').value.trim() || null;
+        const dashboard_objective = document.getElementById('dashboardObjective').value.trim() || null;
+        const goals_metrics = document.getElementById('dashboardGoals').value.trim() || null;
+        const data_description = document.getElementById('dashboardDataDescription').value.trim() || null;
+        
         // Validações básicas
         if (!title || !client_id || !url) {
             showToast('Por favor, preencha todos os campos obrigatórios', 'error');
@@ -441,7 +447,11 @@ async function saveDashboard() {
             icon,
             url: url,
             iframe_height,
-            is_active
+            is_active,
+            business_context,
+            dashboard_objective,
+            goals_metrics,
+            data_description
         };
         
         // Mostra loading

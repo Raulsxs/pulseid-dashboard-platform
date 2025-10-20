@@ -17,6 +17,12 @@ class Dashboard(db.Model):
     iframe_width = db.Column(db.String(20), default='100%')
     iframe_height = db.Column(db.String(20), default='1060px')
     
+    # Briefing detalhado do dashboard
+    business_context = db.Column(db.Text)  # Contexto do negócio
+    dashboard_objective = db.Column(db.Text)  # Objetivo do dashboard
+    goals_metrics = db.Column(db.Text)  # Metas e métricas
+    data_description = db.Column(db.Text)  # Descrição dos dados apresentados
+    
     # Categorização e estatísticas
     category = db.Column(db.String(50), default='geral')
     views = db.Column(db.Integer, default=0)
@@ -62,7 +68,11 @@ class Dashboard(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
             'user_count': self.get_user_count(),
-            'iframe_code': self.iframe_code
+            'iframe_code': self.iframe_code,
+            'business_context': self.business_context,
+            'dashboard_objective': self.dashboard_objective,
+            'goals_metrics': self.goals_metrics,
+            'data_description': self.data_description
         }
     
     def get_user_count(self):

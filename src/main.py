@@ -67,6 +67,7 @@ def create_app():
     from routes.dashboard_view_route import dashboard_view_bp
     from routes.comment import comment_bp
     from routes.ai_assistant import ai_assistant_bp
+    from routes.dashboard_ai import dashboard_ai_bp
     
     app.register_blueprint(auth_bp, url_prefix='/api')
     app.register_blueprint(user_bp, url_prefix='/api')
@@ -79,6 +80,7 @@ def create_app():
     app.register_blueprint(dashboard_view_bp, url_prefix='/api')
     app.register_blueprint(comment_bp, url_prefix='/api')
     app.register_blueprint(ai_assistant_bp, url_prefix='/api')
+    app.register_blueprint(dashboard_ai_bp, url_prefix='/api')
     
     # Rota para servir arquivos estáticos
     @app.route('/')
